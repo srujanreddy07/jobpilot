@@ -123,7 +123,7 @@ td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 <script>
 const TOKEN = "__TOKEN__";
 const TABS = [
-  ["active", "To review"], ["needs_you", "Needs you"], ["tailored", "Ready to apply"],
+  ["active", "All found jobs"], ["needs_you", "Needs you"], ["tailored", "Ready to apply"],
   ["pipeline", "Applied"], ["inbox", "Inbox"], ["outreach", "Outreach"], ["filtered", "Filtered out"],
   ["skipped", "Skipped"], ["system", "System"],
 ];
@@ -167,7 +167,8 @@ function renderTabs() {
 function renderStats() {
   const s = state.stats; if (!s) return;
   const c = s.counts || {}, b = s.budgets || {};
-  const items = [["To review", (c.new || 0) + (c.scored || 0)], ["Ready", c.tailored || 0], ["Applied", c.applied || 0],
+  const items = [["Not scored yet", c.new || 0], ["Scored (below your bar)", c.scored || 0],
+    ["Ready", c.tailored || 0], ["Applied", c.applied || 0],
     ["Interviews", c.interview || 0]];
   if (b.score) items.push(["AI today", `${b.score[0]}/${b.score[1]}`]);
   if (b.apply) items.push(["Auto-apply", `${b.apply[0]}/${b.apply[1]}`]);

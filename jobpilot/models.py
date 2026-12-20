@@ -104,6 +104,8 @@ def detect_ats(url: str) -> str:
         return "smartrecruiters"
     if "workable.com" in u:
         return "workable"
+    if "bamboohr.com" in u:
+        return "bamboohr"
     if "indeed.com" in u:
         return "indeed"
     if "linkedin.com" in u:

@@ -82,7 +82,7 @@ class Search(_Strict):
     experience_levels: list[Literal["intern", "entry", "mid", "senior", "staff", "manager"]] = []
     blacklist_companies: list[str] = []
     # Sites JobPilot can submit on its own: their jobs are scored and tailored first.
-    prefer_ats: list[str] = ["greenhouse", "lever", "ashby"]
+    prefer_ats: list[str] = ["greenhouse", "lever", "ashby", "workable", "bamboohr"]
 
     @field_validator("titles", "exclude_titles", "keywords", "blacklist_companies")
     @classmethod
