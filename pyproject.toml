@@ -17,6 +17,7 @@ dependencies = [
   "beautifulsoup4>=4.12",
   "markdown>=3.5",
   "playwright>=1.45",
+  "pypdf>=7",
 ]
 
 [project.optional-dependencies]
