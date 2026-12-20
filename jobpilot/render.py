@@ -22,7 +22,7 @@ h3 + p { margin: 0 0 1pt; color: #444; }
 p { margin: 0 0 3pt; }
 ul { margin: 1pt 0 3pt 14pt; padding: 0; }
 li { margin: 0 0 1pt; }
-a { color: #111; text-decoration: none; }
+a { color: #1a4a8a; text-decoration: none; }
 h3.row { display: flex; justify-content: space-between; gap: 12pt; }
 h3 .when { font-weight: normal; color: #444; font-size: 10pt; white-space: nowrap; }
 """

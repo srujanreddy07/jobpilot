@@ -237,3 +237,15 @@ def test_factcheck_false_alarms_from_new_resume():
     assert any("kubernetes" in v for v in check_resume(bad, master, "a@b.c", "+1 555 010 1234").violations)
     phone = master.replace("+1 555-010-1234", "+1 555-999-0000")
     assert any("phone" in v for v in check_resume(phone, master, "a@b.c", "+1 555 010 1234").violations)
+
+
+def test_sync_links_restores_master_links():
+    from jobpilot.tailor import sync_links
+    master = ("# A B\n\nUnited States · [LinkedIn](https://linkedin.com/in/x) · [GitHub](https://github.com/x)\n\n"
+              "### [JobPilot: Agent](https://github.com/x/jobpilot) — Python\n\n- did it\n")
+    ai = "# A B\n\nUnited States · linkedin.com/in/x\n\n### JobPilot: Agent — Python, Claude\n\n- did it better\n"
+    out = sync_links(ai, master)
+    assert "[LinkedIn](https://linkedin.com/in/x) · [GitHub](https://github.com/x)" in out
+    assert "### [JobPilot: Agent](https://github.com/x/jobpilot) — Python, Claude" in out
+    assert "did it better" in out
+    assert sync_links(out, master) == out          # idempotent

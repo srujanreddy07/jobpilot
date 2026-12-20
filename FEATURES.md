@@ -89,7 +89,10 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
 - Checker false alarms fixed: "GPA 8.97 / 10.0" + "2020" read as a phone number; umbrella terms
   ("generative AI", "data pipelines") allowed only when the resume shows LLMs / a pipeline.
 - All 10 tailored resumes rebuilt from the new master: all tailored, fact-checked, ATS-clean, 1 page.
-- Tests: 146 → 178, all passing.
+- **Resume links:** LinkedIn, GitHub, email and each project name are clickable (dark blue, no
+  underline). Links always come from your master resume (`sync_links`), never from the AI.
+- **Apply bar raised to 80:** only jobs scoring 80–100 are tailored or applied to (your rule).
+- Tests: 146 → 179, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
 

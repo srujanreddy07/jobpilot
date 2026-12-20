@@ -85,6 +85,7 @@ def tailor_job(db: DB, job, profile, backend, log: Callable[[str], None] = print
             log(f"    ⚠️  tailoring failed: {e}")
             result = None
             break
+        result.resume_markdown = sync_links(result.resume_markdown, master)
         report = check_resume(result.resume_markdown, master, c.email, c.phone)
         cl_report = check_cover_letter(result.cover_letter, master, job["description"] or "")
         if report.ok and cl_report.ok:
@@ -180,3 +181,30 @@ def tailor_jobs(db: DB, profile, log: Callable[[str], None] = print, max_jobs: i
         honest += meta["tailored"]
     log(f"  tailoring: {done} job(s), {honest} tailored, {done - honest} using your original resume")
     return {"tailored": done, "fact_checked_ok": honest}
+
+
+_LINK = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
+
+
+def sync_links(tailored: str, master: str) -> str:
+    """Links come from your master resume, never from the AI: the contact line is copied as-is, and any
+    heading or text that names a linked item (e.g. a project) gets the master's link back."""
+    m_lines, t_lines = master.splitlines(), tailored.splitlines()
+    m_contact = next((i for i, l in enumerate(m_lines) if l.startswith("# ")), None)
+    t_contact = next((i for i, l in enumerate(t_lines) if l.startswith("# ")), None)
+    if m_contact is not None and t_contact is not None:
+        mi = next((i for i in range(m_contact + 1, len(m_lines)) if m_lines[i].strip()), None)
+        ti = next((i for i in range(t_contact + 1, len(t_lines)) if t_lines[i].strip()), None)
+        if mi is not None and ti is not None and not t_lines[ti].startswith("#"):
+            t_lines[ti] = m_lines[mi]
+    links = {text: url for text, url in _LINK.findall(master) if text}
+    out = []
+    for i, line in enumerate(t_lines):
+        if line.startswith("#") and i != t_contact:
+            plain = _LINK.sub(r"\1", line)
+            for text, url in links.items():
+                if text in plain:
+                    plain = plain.replace(text, f"[{text}]({url})", 1)
+            line = plain
+        out.append(line)
+    return "\n".join(out) + ("\n" if tailored.endswith("\n") else "")
