@@ -163,6 +163,12 @@ def plan(fields: list[dict], job, profile, db: DB, ctx: dict) -> tuple[list[dict
                                                       for o in options) \
                 and re.search(r"locat|countr|reside|based|live", q, re.I):
             ans = Answer(next(o for o in options if (o or "").strip().lower().startswith(("united states", "usa", "us "))), "rule")
+        if ans is None and options and re.search(r"\bwhat (u\.?s\.? )?state\b|\bstate (do you|are you) (live|reside|located)|"
+                                                  r"\bstate of residence\b", q, re.I):
+            st = expand_state(profile.candidate.location).split(",")[-1].strip()
+            hit = [o for o in options if (o or "").strip().lower() == st.lower()]
+            if len(hit) == 1:
+                ans = Answer(hit[0], "profile")
         if ans is None:
             banked = _bank(db, question_key(q, job["company"]), job["company"])
             if banked is not None:
@@ -596,6 +602,14 @@ def apply_one(db: DB, job, profile, browser, live: bool, headed: bool, log: Call
             log("    🧩 CAPTCHA shown — solve it in the browser window (waiting up to 3 minutes)…")
             outcome = _wait_outcome(page, 180000)
         if outcome != "submitted" and code_prompt_visible(target):
+            if not profile.auto_apply.wait_for_email_code:
+                shot2 = out / f"form-needs-code-{stamp}.png"
+                page.screenshot(path=str(shot2), full_page=True)
+                log("    ✋ this site emails a verification code before it accepts applications — "
+                    "left unsent; apply yourself with the tailored resume")
+                return record("live", "needs_you", {"reason": "site asks for an emailed verification code — "
+                                                              "nothing was sent; apply yourself"},
+                              shot2, filled, status="needs_you")
             code = wait_for_code(log)
             if not code:
                 shot2 = out / f"form-needs-code-{stamp}.png"

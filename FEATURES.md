@@ -97,7 +97,11 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
   No code in time → nothing is sent, the job is parked.
 - **`search.prefer_ats`** (default Greenhouse, Lever, Ashby): jobs JobPilot can submit itself are scored
   and tailored first; Indeed results cut from 30 to 15 per title.
-- Tests: 146 → 182, all passing.
+- **`auto_apply.wait_for_email_code: false`** (default): sites that email a code are never waited on —
+  left unsent and listed for you, so the daily run is fully automatic.
+- **State questions** ("In what state are you located?") answered from your profile location.
+- Mode switched to **live** at your request; daily cap 15; only fully-filled 80+ jobs are submitted.
+- Tests: 146 → 184, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
 

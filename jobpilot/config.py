@@ -151,6 +151,9 @@ class AutoApply(_Strict):
     # BambooHR, Recruitee, …). Login walls, LinkedIn, Indeed, Glassdoor are never auto-filled.
     ats: list[Literal["greenhouse", "lever", "ashby", "other"]] = ["greenhouse", "lever", "ashby", "other"]
     headless: bool = True
+    # A site that emails a one-time code before it accepts the application: False = never wait for you,
+    # leave it unsent and list it for you to apply yourself (fully automatic). True = wait up to 15 min.
+    wait_for_email_code: bool = False
 
 
 def _hhmm(v: str) -> str:

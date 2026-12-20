@@ -299,3 +299,18 @@ def test_fillable_sites_are_scored_and_tailored_first(profile, tmp_path):
     assert candidates(db, profile, 5)[0]["id"] == ids["greenhouse"]
     profile.search.prefer_ats = []
     assert {r["id"] for r in candidates(db, profile, 5)} == set(ids.values())
+
+
+def test_email_code_sites_are_not_waited_for_by_default(profile):
+    assert profile.auto_apply.wait_for_email_code is False      # fully automatic: never block on you
+
+
+def test_state_question_from_profile_location(profile, tmp_path):
+    from jobpilot.apply.runner import plan
+    from jobpilot.db import DB
+    profile.candidate.location = "Manchester, NH"
+    f = {"jp": "jp1", "type": "select-one", "tag": "select", "role": "", "name": "st", "value": "",
+         "question": "In what state are you currently located?*", "required": True, "option": "",
+         "options": ["Alabama", "New Hampshire", "New Jersey", "Outside of the US"]}
+    acts, missing = plan([f], {"company": "Protective", "id": "x"}, profile, DB(tmp_path / "t.db"), CTX)
+    assert not missing and acts[0]["answer"].value == "New Hampshire"
