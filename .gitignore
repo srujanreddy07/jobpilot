@@ -1,0 +1,21 @@
+# Environments
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Personal data — must never be committed (see PLAN.md R22)
+profile.yml
+resume.md
+resume.pdf
+answers.yml
+*.db
+*.db-*
+*.sqlite
+jobpilot-data/
+out/
+screenshots/
+.env

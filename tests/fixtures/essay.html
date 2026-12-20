@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Apply</title></head><body>
+<form id="f">
+  <label for="resume">Resume *</label><input type="file" id="resume" required>
+  <label for="name">Full name *</label><input id="name" required>
+  <label for="email">Email *</label><input type="email" id="email" required>
+  <label for="why">Why do you want to work at Acme? *</label><textarea id="why" required></textarea>
+  <label for="sal">What are your salary expectations? *</label><input id="sal" required>
+  <label for="prev">Have you previously worked for Acme? *</label>
+  <select id="prev" required><option>Select...</option><option>Yes</option><option>No</option></select>
+  <label for="hear">How did you hear about us? *</label><input id="hear" required>
+  <button type="submit">Submit application</button>
+</form>
+<script>document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); document.body.innerHTML = "<h1>Thank you for applying!</h1>"; });</script>
+</body></html>

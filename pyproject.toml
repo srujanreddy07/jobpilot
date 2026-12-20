@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jobpilot"
+version = "0.3.2"
+description = "Local-first automated job search: discover, AI-score, tailor, and apply — on your own Mac."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "python-jobspy==1.5.0",
+  "pydantic>=2.7,<3",
+  "PyYAML>=6",
+  "requests>=2.31",
+  "beautifulsoup4>=4.12",
+  "markdown>=3.5",
+  "playwright>=1.45",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+api = ["anthropic>=2.22"]   # only for ai.backend: anthropic_api
+
+[project.scripts]
+jobpilot = "jobpilot.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["jobpilot*"]
+
+[tool.setuptools.package-data]
+jobpilot = ["web/*.html", "templates/*", "apply/*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

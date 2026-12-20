@@ -1,0 +1,171 @@
+# JobPilot — features & changelog
+
+A running record of what JobPilot does, how each feature was verified, and what changed.
+
+## Feature list
+
+| Area | Feature | Verified by |
+|---|---|---|
+| **Find** | career-ops sweep of ~15k Greenhouse/Lever/Ashby boards (daily) | live run |
+| | Indeed (JobSpy), RemoteOK, Remotive, Himalayas, Jobicy, HN "Who is hiring" | live scan, 7 sources |
+| | Cross-source dedup, keeps the best link (ATS > company site > board) | tests |
+| | Fresh postings scored first; optional extra runs (`schedule.also_at`) | tests |
+| **Filter** | Titles/exclusions, US location traps (e.g. "Remote – LATAM"), age, salary, level, "no sponsorship" | live + tests |
+| **Rank** | Free local pre-score (skills, title, seniority gap) gates which jobs reach the AI | live |
+| | AI fit score 0–100 with strengths, gaps, red flags; injection attempts flagged | live |
+| **Write** | Tailored resume + cover letter per job, one-page ATS-friendly PDF | live |
+| | Fact-checker: no invented skills, numbers, employers or dates (retry, else original resume) | live + tests |
+| **Apply** | Fills Greenhouse, Lever, Ashby and any no-account form (Apply buttons, iframes); reads back every field; resolves short links | real forms (shadow) + local tests |
+| | Standard answers + resume facts + fact-checked AI answers for open questions → far fewer stops | real forms + tests |
+| | Answer bank: answer a form question once, reused everywhere; EEO always declined | tests + real forms |
+| | Safety: shadow mode, score/fact/CAPTCHA/liveness gates, daily cap, never double-submits, `pause` | tests |
+| **Mail** | Inbox watcher (IMAP, read-only): replies → Interview / Assessment / Rejected / Offer, forward-only | tests |
+| | Detects jobs you applied to yourself (e.g. Workday) from the confirmation email | tests |
+| | Recruiters who email you → alert + a reply draft for you to approve | tests |
+| | Recruiter outreach: published addresses only, fact-checked 70–120-word email, resume attached | live drafts + tests |
+| | Outreach brakes: draft mode, daily cap, weekday send window, 90-day company cooldown, one threaded follow-up, stops on any reply/bounce | tests |
+| **Run** | `jobpilot run`: inbox → scan → filter → score → tailor → apply → outreach → notify | live |
+| | launchd schedule (catches up after sleep), lock file, per-run logs, daily DB backup | live + tests |
+| **See** | Local dashboard: jobs, scores, documents, screenshots, Needs-you, Inbox, Outreach, AI usage | screenshots |
+| **Cost** | Per-call token + cost log (`jobpilot usage`, dashboard System tab) | live |
+| **Privacy** | All data in `~/jobpilot-data`; mail password in Keychain; privacy scanner in tests | tests |
+
+## JobPilot vs. Tsenta (paid auto-apply service)
+
+| | Tsenta | JobPilot |
+|---|---|---|
+| Price | subscription | free (uses your Claude plan / API / local model) |
+| Your data | their servers | your Mac only |
+| Job sources | their feed | 7 sources + ~15k company boards, all configurable |
+| Honesty check on tailored resumes | — | deterministic fact-checker blocks invented claims |
+| See exactly what was submitted | partial | screenshot of every filled form |
+| Reply tracking | inbox address they host | reads your own mailbox (read-only) |
+| Recruiter outreach | contact finder | published-address finder + fact-checked drafts + follow-up rules |
+| Open source / changeable | no | yes (MIT) |
+
+Where Tsenta may still be better: Workday-type sites that need an account per employer, and it runs in the cloud while your Mac sleeps (JobPilot catches up when the Mac wakes).
+
+## Changelog
+
+### 0.3.3 — 2026-12-20: real-world re-test fixes + ATS checks
+Re-tested 7 real jobs in test mode (nothing submitted). Before: 0/7 could finish; the main stops were
+account portals and questions. Fixed what was a bug; left legal/personal questions for you.
+- **Fixed:** "Are you open to working in-person …?" now uses your on-site answer (stopped Anthropic).
+- **New:** `work_authorization.status` (e.g. "F-1 OPT") answers "U.S. Work Authorization Status" /
+  "Visa status" dropdowns (stopped Benchling). Sponsorship yes/no questions are not affected.
+- **Safer option matching:** if more than one option could match an answer (e.g. "F-1 (OPT)" and
+  "F-1 OPT STEM extension"), JobPilot now asks you instead of picking the first.
+- **Honest reasons:** account portals (Workday, Apple, RippleHire, Infor, Avature, Eightfold…) and
+  sign-in walls are named as such instead of "no application form found".
+- **New `ats.py`** (ideas from Resume-Matcher / JadeAI, own code): every tailored PDF is read back as
+  plain text like an ATS parser (name, email, phone, headings in order, ≥97% of words), and the
+  posting's skills are split into covered / have-but-left-out / real gaps (gaps are never added).
+  Results go into `factcheck.json`.
+- **Skills vocabulary:** added AI-engineering terms (Claude, agents, evals, LoRA/QLoRA, PEFT,
+  embeddings, Hugging Face, guardrails, Playwright, DuckDB…) so ranking sees AI roles and skills.
+- **New `answers.accept_agreements`** (off by default; you turned it on): accepts privacy-policy,
+  terms, AI-use-policy, "I understand…" and arbitration agreements; signature boxes get your full name.
+  Normal questions ("Would you accept a salary of…") are never treated as agreements (tests).
+- **Status by employer scope:** forms that ask "Can work for any employer / current employer" get the
+  right choice from your status (OPT/EAD/citizen → any employer; H-1B → current employer).
+- Daily schedule re-enabled at 08:00 (test mode).
+- Re-test result: Benchling now fills completely (14 fields, all checked correct); Anthropic and Quora
+  wait only on personal questions (Why Anthropic?, interviewed before?, team preferences).
+- **Fixed Greenhouse's new dropdowns:** a chosen option shows in a display element, not the input, so
+  filled dropdowns were reported "still empty" (8 false stops on Anthropic). Checked on the live page.
+- **Company-only answers:** "Why Anthropic?" is saved for Anthropic only and never reused at another
+  company; general answers (e.g. interview language) are still reused everywhere.
+- **Fixed:** "What is the address from which you plan on working?" got the relocation "Yes"; it now
+  gets your city, plus "(open to relocating)" if you are. Payroll/tax/street addresses still ask you.
+- Re-test result: **Benchling (14 fields) and Anthropic (20 fields) now fill completely**, every value
+  read and checked; Quora parked by your choice.
+- **New master resume** (yours, 2026-12-20): adopted word for word (test count updated to 175 at your
+  OK); GPA 3.85 added to the profile. Old resume and tailored copies backed up in
+  `~/jobpilot-data/backups/before-new-resume-20261220/`.
+- **Fixed (found by the new resume):** the phone check compared text, so "555-010-1234" ≠
+  "+1 555 010 1234" — now compared by digits; a heading shortened by dropping its "| GPA …" tail no
+  longer counts as an invented heading; italic date lines ("*May 2026*") sit on the right again;
+  a tighter 9 pt one-page step so the longer resume still fits on one page.
+- Checker false alarms fixed: "GPA 8.97 / 10.0" + "2020" read as a phone number; umbrella terms
+  ("generative AI", "data pipelines") allowed only when the resume shows LLMs / a pipeline.
+- All 10 tailored resumes rebuilt from the new master: all tailored, fact-checked, ATS-clean, 1 page.
+- Tests: 146 → 178, all passing.
+- Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
+  found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
+
+### 0.3.2 — 2026-12-19: one-page PDFs and an AI-focused resume
+- **Resume PDFs stay on one page:**
+  - Dates sit on the right of each heading, and the text keeps title-then-date order for ATS parsers.
+  - A document that spills onto page 2 is re-rendered with slightly tighter type (never below 9.3pt). Page counts
+    are read from the PDF itself, with no new dependency.
+- **The master resume was rebuilt** from the user's real projects and work, using only measured numbers.
+  - Re-scored on the same jobs: Anthropic Applied AI went from 55 to 88, Benchling from 42 to 72,
+    GDIT AI Software Engineer from 55 to 70, and Quora from 72 to 82.
+  - Jobs scoring 70 or more went from 4 to 10.
+- **Profile:** added AI and data-science titles and refreshed the skill keywords.
+- **Tests:** 146 pass.
+
+### 0.3.1 — 2026-12-18: safer, more accurate test fills (first run on the real resume)
+- **Safety: post-fill audit.** After filling, the form is read again. A required field that is still empty
+  sends the job to "Needs you", so a half-filled form can never be marked ready. Before this, Quora's form was
+  reported as "11 fields filled, 0 blockers" while 12 required answers were empty.
+- **Ashby forms read correctly:**
+  - "required" set only by a CSS class
+  - radio and checkbox groups with no `<legend>`, whose options are sibling `label[for]` elements
+  - Yes/No questions built from `<button aria-pressed>`
+- **Dropdowns and dates:**
+  - location dropdowns match spelled-out states ("Manchester, NH" picks "Manchester, New Hampshire, United States")
+  - date pickers that reformat "May 2026" as 05/01/2026 count as filled
+- **Resume facts:** combined labels now work, such as "Discipline/Field of Study" and "Graduation Date or Anticipated
+  Graduation Date". A date question gets "May 2026"; a year question gets "2026".
+- **Scoring fix:** `willing_to_relocate` and `onsite_ok` now reach the AI, and a posting that doesn't mention
+  sponsorship is no longer a red flag. Prompt `score-v3`.
+  - Measured on the same 12 jobs: HCA went from 66 to 80, Wiley from 58 to 74, Metal Cutting from 32 to 48.
+  - Real blockers stayed low: SpaceX (ITAR) went from 20 to 25, and Honeywell (co-op) stayed at 15.
+- **Profile:** non-tech titles (nurse, recruiting, financial) are excluded. The target "New Grad" alone matched them.
+- **Tests:** 143 pass, including a local Ashby-like fixture.
+
+### 0.3.0 — 2026-12-17: applies to far more jobs, with fewer stops
+- **More sites:** any simple, no-account application form can now be filled (company career pages, Workable,
+  BambooHR, Recruitee, Breezy, JazzHR, Teamtailor, …), not just Greenhouse/Lever/Ashby.
+  - JobPilot clicks "Apply" when the form is behind a button.
+  - It finds forms inside iframes, and opens embedded Greenhouse/Lever/Ashby forms directly.
+  - Login walls are detected and the job is sent to you.
+- **Sites never auto-filled:** LinkedIn, Indeed, Glassdoor and similar boards (their terms forbid it), and
+  Workday, iCIMS, Taleo and ADP (they need an account for each employer).
+- **Standard answers** (`candidate.answers`): salary, start date, relocation, on-site, age, how you heard,
+  GPA and test scores. Fill them in once and most stops disappear.
+- **Facts read from your resume, no AI needed:**
+  - school, degree, major and graduation year
+  - "worked here before?", which is No unless the company is in your resume
+  - security clearance, which is None unless your resume shows one
+  - graduate GPA, which is N/A without a graduate degree
+- **AI answers to open questions** ("Why us?", "Describe a project…"): one low-effort call per application,
+  fact-checked against your resume. An invented claim keeps the job in "Needs you". Factual, legal and
+  demographic questions are never answered by AI.
+- **"Years of experience with X"** is never filled from your total years; you answer it.
+- **Needs you** shows dropdown choices for each question, and only questions that still block a job.
+- **Shadow (test) runs** are now counted per website as well as per ATS.
+- **Measured on the 7 jobs ready in the database:**
+  - before: 0 could be filled without you, and Upstart's site was unsupported
+  - after: Upstart blocks on 2 questions (down from 5) and SpaceX on 6 (down from 12)
+  - all remaining blockers are one-time answers (LinkedIn, salary, GPA, citizenship) that are then reused
+
+### 0.2.0 — 2026-12-17
+- **Mail:** `jobpilot email setup|test|sync|list`. The app password is stored in the macOS Keychain.
+- **Inbox watcher:** rules first, AI only for unclear job-related mail. Status moves forward only. Downloads headers first and fetches bodies only for job-related mail.
+- **Recruiter outreach:** `jobpilot outreach list|approve|send|skip|run`, plus a dashboard tab to edit, send or skip.
+  - Only addresses that are actually published are used: in the posting, on the company site, or Hunter-verified (optional key).
+  - Compliance, accommodation and privacy addresses are always excluded.
+- **Inbound recruiters:** a reply draft is created. Replies are never sent automatically.
+- **Token savings, measured on real calls:**
+  - Single-turn JSON instead of CLI `--json-schema`, which added a second turn that repeated the answer: about 60% fewer output tokens.
+  - EEO, benefits and "about us" text is stripped from postings: 21% less posting text.
+  - Prompt caching is off for one-off postings, since a 1-hour cache write costs 2× input and is never reused.
+  - Net result: a scored job costs about $0.019 at list price, down from about $0.035.
+- **Usage log:** `jobpilot usage` and an AI usage card in the dashboard.
+- **Faster to fresh jobs:** postings from the last 2 days are scored first, and `schedule.also_at` adds extra daily runs.
+- **Fixes:** an SMTP error after a successful send can no longer cause a duplicate email.
+
+### 0.1.0 — 2026-12-17
+- First release: discovery, filters, pre-score, AI scoring, tailoring with a fact-check, Greenhouse/Lever/Ashby form filling with shadow mode, dashboard, `run` and schedule, and the privacy scanner.

@@ -1,0 +1,151 @@
+"""Hard filters. A filtered job is kept with a reason (never re-processed, visible in UI).
+
+Principle: when data is missing, PASS (don't drop a good job for an empty field);
+only filter on positive evidence.
+"""
+from __future__ import annotations
+
+import re
+from datetime import date, timedelta
+
+from .titles import title_ok
+
+US_STATES = {
+    "AL": "alabama", "AK": "alaska", "AZ": "arizona", "AR": "arkansas", "CA": "california",
+    "CO": "colorado", "CT": "connecticut", "DE": "delaware", "FL": "florida", "GA": "georgia",
+    "HI": "hawaii", "ID": "idaho", "IL": "illinois", "IN": "indiana", "IA": "iowa", "KS": "kansas",
+    "KY": "kentucky", "LA": "louisiana", "ME": "maine", "MD": "maryland", "MA": "massachusetts",
+    "MI": "michigan", "MN": "minnesota", "MS": "mississippi", "MO": "missouri", "MT": "montana",
+    "NE": "nebraska", "NV": "nevada", "NH": "new hampshire", "NJ": "new jersey", "NM": "new mexico",
+    "NY": "new york", "NC": "north carolina", "ND": "north dakota", "OH": "ohio", "OK": "oklahoma",
+    "OR": "oregon", "PA": "pennsylvania", "RI": "rhode island", "SC": "south carolina",
+    "SD": "south dakota", "TN": "tennessee", "TX": "texas", "UT": "utah", "VT": "vermont",
+    "VA": "virginia", "WA": "washington", "WV": "west virginia", "WI": "wisconsin", "WY": "wyoming",
+    "DC": "district of columbia",
+}
+_US_CITIES = ["new york", "nyc", "san francisco", "bay area", "seattle", "austin", "boston", "chicago",
+              "los angeles", "denver", "atlanta", "silicon valley", "washington dc", "miami", "dallas"]
+_US_WORDS = re.compile(
+    r"\b(united states|usa|u\.s\.a?\.?|us|america|americas|north america|" + "|".join(
+        re.escape(n) for n in US_STATES.values() if n != "georgia") + "|" + "|".join(map(re.escape, _US_CITIES)) + r")\b",
+    re.I)
+_US_STATE_ABBR = re.compile(r",\s*(" + "|".join(US_STATES) + r")\b")          # case-sensitive: ", TX"
+_ANYWHERE = re.compile(r"\b(anywhere|worldwide|global|globally|any location)\b", re.I)
+_FOREIGN = re.compile(r"\b(" + "|".join([
+    "india", "bengaluru", "bangalore", "hyderabad", "pune", "chennai", "mumbai", "delhi", "noida", "gurgaon",
+    "gurugram", "united kingdom", "uk", "england", "london", "manchester", "scotland", "ireland", "dublin",
+    "canada", "toronto", "vancouver", "montreal", "ontario", "germany", "berlin", "munich", "france", "paris",
+    "netherlands", "amsterdam", "spain", "madrid", "barcelona", "portugal", "lisbon", "poland", "warsaw",
+    "krakow", "romania", "ukraine", "europe", "emea", "apac", "latam", "singapore", "japan", "tokyo",
+    "china", "australia", "sydney", "melbourne", "new zealand", "brazil", "sao paulo", "mexico",
+    "argentina", "colombia", "chile", "philippines", "vietnam", "israel", "tel aviv", "pakistan",
+    "nigeria", "kenya", "egypt", "south africa", "uae", "dubai", "sweden", "stockholm", "denmark",
+    "norway", "finland", "switzerland", "zurich", "austria", "belgium", "italy", "czech", "estonia",
+]) + r")\b", re.I)
+
+
+_BRACKETED = re.compile(r"[\(\[]([^)\]]+)[\)\]]|[-–—|,]\s*([^-–—|,]+)$")
+
+
+def _title_region(title: str) -> str:
+    """A foreign region written in the title's brackets/suffix, e.g. '(LATAM)', '- India'."""
+    for m in _BRACKETED.finditer(title or ""):
+        part = (m.group(1) or m.group(2) or "").strip()
+        if part and _FOREIGN.search(part) and not (_US_WORDS.search(part) or _ANYWHERE.search(part)):
+            return part[:40]
+    return ""
+
+
+def location_ok_us(location: str) -> tuple[bool, str]:
+    loc = (location or "").strip()
+    if not loc:
+        return True, ""
+    if _US_WORDS.search(loc) or _US_STATE_ABBR.search(loc) or _ANYWHERE.search(loc):
+        return True, ""
+    if _FOREIGN.search(loc):
+        return False, f"location outside US: {loc[:60]}"
+    return True, ""   # unknown place (e.g. "Remote", "Springfield") → don't penalize
+
+
+_LEVELS = [
+    ("intern", re.compile(r"\b(intern|internship|co-?op)\b", re.I)),
+    ("manager", re.compile(r"\b(manager|director|head of|vp|vice president)\b", re.I)),
+    ("staff", re.compile(r"\b(staff|principal|distinguished|architect)\b", re.I)),
+    ("senior", re.compile(r"\b(senior|sr\.?|lead|iii|iv)\b", re.I)),
+    ("entry", re.compile(r"\b(junior|jr\.?|entry[- ]level|new grad|graduate|associate|i)\b(?!\w)", re.I)),
+]
+
+
+def infer_level(title: str) -> str:
+    for name, rx in _LEVELS:
+        if rx.search(title or ""):
+            return name
+    return "mid"
+
+
+_NO_SPONSOR = re.compile(
+    r"(not (able|going) to (provide |offer )?sponsor|unable to (provide |offer )?sponsor|"
+    r"(will|can|do(es)?) not (provide |offer )?sponsor|no (visa )?sponsorship|"
+    r"without (the need for )?(current or future )?(visa )?sponsorship|"
+    r"must be a u\.?s\.? citizen|u\.?s\.? citizenship (is )?required|security clearance (is )?required|"
+    r"active (secret|ts/sci|top secret) clearance)", re.I)
+
+
+def says_no_sponsorship(text: str) -> bool:
+    return bool(_NO_SPONSOR.search(text or ""))
+
+
+def is_us(profile) -> bool:
+    return profile.search.country.strip().upper() in ("USA", "US", "UNITED STATES")
+
+
+def check(job, profile, today: date | None = None) -> tuple[bool, str]:
+    """job: a sqlite Row or dict with jobs-table columns. Returns (passes, reason)."""
+    s = profile.search
+    ok, why = title_ok(job["title"], s.titles, s.exclude_titles)
+    if not ok:
+        return False, why
+
+    company = (job["company"] or "").lower()
+    for bad in s.blacklist_companies:
+        if bad.lower() and bad.lower() in company:
+            return False, f"blacklisted company: {bad}"
+
+    if job["posted_at"]:
+        try:
+            posted = date.fromisoformat(job["posted_at"][:10])
+            if posted < (today or date.today()) - timedelta(days=s.max_age_days):
+                return False, f"posted {posted.isoformat()}, older than {s.max_age_days} days"
+        except ValueError:
+            pass
+
+    remote = job["remote"]
+    if s.remote == "remote_only" and remote == 0:
+        return False, "not remote"
+    if s.remote == "remote_only" and remote is None and not re.search(r"remote", job["location"] or "", re.I):
+        return False, "not remote"
+    if s.remote == "no_remote" and remote == 1:
+        return False, "remote (you asked for on-site)"
+
+    if is_us(profile):
+        ok, why = location_ok_us(job["location"])
+        if not ok:
+            return False, why
+        # Region in the title beats a generic location field: "Backend Engineer (LATAM)"
+        region = _title_region(job["title"])
+        if region:
+            return False, f"title targets {region}"
+
+    if s.min_salary and job["salary_max"] and job["salary_max"] < s.min_salary:
+        return False, f"salary up to {int(job['salary_max']):,} < your minimum {s.min_salary:,}"
+
+    if s.experience_levels:
+        lvl = infer_level(job["title"])
+        if lvl != "mid" and lvl not in s.experience_levels:
+            return False, f"level '{lvl}' not in {s.experience_levels}"
+
+    wa = profile.candidate.work_authorization
+    if wa.filter_no_sponsorship_jobs and wa.needs_sponsorship and says_no_sponsorship(job["description"]):
+        return False, "job says it does not sponsor visas"
+
+    return True, ""

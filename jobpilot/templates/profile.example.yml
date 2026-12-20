@@ -1,0 +1,118 @@
+# JobPilot profile — lives at ~/jobpilot-data/profile.yml (never inside the git repo).
+# Run `jobpilot doctor` after editing to check it.
+
+candidate:
+  name: Alex Example
+  email: alex@example.com
+  phone: "+1 555 010 0000"
+  location: "Austin, TX"
+  linkedin: ""
+  github: ""
+  website: ""
+  resume: resume.md            # your master resume (Markdown), in ~/jobpilot-data/
+  years_experience: 3          # down-ranks roles far above your level (e.g. Staff, 8+ yrs)
+  work_authorization:
+    authorized_us: true        # legally allowed to work in the US?
+    needs_sponsorship: false   # need H-1B / visa sponsorship now or later?
+    filter_no_sponsorship_jobs: false   # true = hide jobs that say "no sponsorship"
+  # Answers to questions almost every application asks. Fill these in and far fewer
+  # applications stop in "Needs you". Empty = you'll be asked once, then it's remembered.
+  answers:
+    salary_expectation: ""       # e.g. "$110,000 - $130,000"
+    earliest_start: ""           # e.g. "2 weeks after an offer"
+    willing_to_relocate:         # true / false
+    onsite_ok:                   # true / false — OK to work on-site/hybrid where the job is
+    over_18: true
+    how_heard: "Company careers page"
+    gpa: ""                      # undergraduate GPA, e.g. "3.6"
+    report_test_scores: false    # false = SAT/ACT/GRE answered "N/A" where allowed
+    ai_written_answers: true     # "Why us?"-type questions answered by AI, fact-checked vs your resume
+
+search:
+  # Any roles you want. Matched case-insensitively inside job titles.
+  titles:
+    - Software Engineer
+    - Backend Engineer
+    - Full Stack Engineer
+  exclude_titles:
+    - word:Intern
+    - Principal
+    - Director
+    - Manager
+    - AI Trainer          # data-labeling gig posts that flood Glassdoor in every city
+  # Your skills: used for the fast local pre-score before AI scoring.
+  keywords: [Python, Django, PostgreSQL, AWS, Docker, REST, React, TypeScript]
+  country: USA
+  locations: ["United States"]
+  remote: any                  # any | remote_only | no_remote
+  max_age_days: 7
+  min_salary: 0                # yearly USD; jobs without a listed salary still pass
+  experience_levels: []        # e.g. [entry, mid]; empty = all
+  blacklist_companies: []
+
+sources:
+  careerops:
+    enabled: true
+    path: ~/projects/career-ops
+    full_sweep: true                       # all public Greenhouse/Lever/Ashby boards
+    full_sweep_ats: [greenhouse, lever, ashby]
+    companies:                             # extra companies to always check
+      - {name: Vercel, careers_url: "https://job-boards.greenhouse.io/vercel"}
+      - {name: Ramp, careers_url: "https://jobs.ashbyhq.com/ramp"}
+  jobspy:
+    enabled: true
+    sites: [indeed]                        # glassdoor: no descriptions (403); linkedin: blocked (429)
+    results_per_title: 30
+  remoteok: true
+  remotive: true
+  arbeitnow: false
+  himalayas: true
+  jobicy: true
+  hn_whos_hiring: true
+
+ai:
+  backend: claude_cli          # claude_cli | anthropic_api | ollama | none
+  score_model: claude-opus-5-5     # "haiku" uses less of your Claude usage
+  tailor_model: claude-opus-5-5
+  daily_score_budget: 40       # max AI scorings per day
+  daily_tailor_budget: 10      # max tailored resumes per day
+  min_score_to_tailor: 70
+
+auto_apply:
+  enabled: true
+  mode: shadow                 # shadow = fill + screenshot only; live = really submit
+  shadow_runs_per_ats: 3       # even in live mode, the first N per ATS are shadow runs
+  min_score: 80
+  daily_cap: 15
+  ats: [greenhouse, lever, ashby, other]   # other = simple forms on company sites (no account needed)
+  headless: true
+
+schedule:
+  enabled: true
+  time: "08:00"                # full run (incl. the slow once-a-day board sweep)
+  also_at: ["12:30", "17:30"]  # quick extra runs: applying in the first day gets far more replies
+
+# Your mailbox. JobPilot READS replies (never marks read/moves/deletes) to move jobs to
+# Interview / Rejected and alert you; it only SENDS outreach you allow below.
+# Set up with:  jobpilot email setup   (app password → macOS Keychain, never this file)
+email:
+  enabled: false
+  address: ""                  # empty = candidate.email
+  lookback_days: 30
+
+# Short, fact-checked emails to a PUBLISHED recruiting address (from the posting or the
+# company's own site — never guessed), only for strong matches you've applied to.
+outreach:
+  enabled: false
+  mode: draft                  # draft = you approve each in the dashboard; auto = send when all gates pass
+  min_score: 75
+  daily_cap: 5
+  only_after_applying: true
+  follow_up_after_days: 6      # one polite follow-up in the same thread; 0 = never
+  company_cooldown_days: 90
+  send_window: "08:30-16:30"   # weekdays, your local time
+  attach_resume: true
+
+notify:
+  macos: true
+  min_score: 75

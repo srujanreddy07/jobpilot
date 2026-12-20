@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- Mirrors the real Ashby markup that broke v0.3 (2026-12-18, Quora): required marked by CSS class only,
+     radio groups in a <fieldset> with no <legend> and sibling label[for] options, Yes/No as aria-pressed
+     buttons, and a location combobox that spells states out. -->
+<html><head><title>Apply — Acme</title>
+<style>.ashby-required::after{content:""} .opt{display:block}</style></head>
+<body>
+<form onsubmit="event.preventDefault(); document.body.innerHTML='<h1>Thank you for applying</h1>'">
+  <div class="field-entry"><label class="question-title ashby-required" for="name">Full Name</label>
+    <input id="name" name="name" type="text" required></div>
+  <div class="field-entry"><label class="question-title ashby-required" for="email">Email</label>
+    <input id="email" name="email" type="email" required></div>
+  <div class="field-entry"><label class="question-title ashby-required" for="resume">Resume</label>
+    <input id="resume" name="resume" type="file" required></div>
+
+  <div class="field-entry"><label class="question-title ashby-required" for="loc">Location</label>
+    <input id="loc" role="combobox" type="text" autocomplete="off" aria-expanded="false">
+    <ul role="listbox" id="locs" style="display:none"></ul></div>
+
+  <fieldset class="field-entry"><label class="question-title ashby-required" for="howq">How did you hear about us?</label>
+    <div class="opt"><span><input type="radio" id="h0" name="how"></span><label for="h0">LinkedIn</label></div>
+    <div class="opt"><span><input type="radio" id="h1" name="how"></span><label for="h1">Company careers page</label></div>
+    <div class="opt"><span><input type="radio" id="h2" name="how"></span><label for="h2">Referral</label></div>
+  </fieldset>
+
+  <fieldset class="field-entry"><label class="question-title ashby-required" for="teamq">Which teams interest you?</label>
+    <div class="opt"><span><input type="checkbox" id="t0" name="team"></span><label for="t0">Platform</label></div>
+    <div class="opt"><span><input type="checkbox" id="t1" name="team"></span><label for="t1">Product</label></div>
+  </fieldset>
+
+  <div class="field-entry"><label class="question-title ashby-required" for="spq">Will you now or in the future require sponsorship for employment visa status?</label>
+    <div><button type="button" class="yesno" aria-pressed="false">Yes</button>
+         <button type="button" class="yesno" aria-pressed="false">No</button></div></div>
+
+  <button type="submit">Submit Application</button>
+</form>
+<script>
+  for (const b of document.querySelectorAll(".yesno")) b.addEventListener("click", () => {
+    for (const o of b.parentElement.children) o.setAttribute("aria-pressed", o === b ? "true" : "false");
+  });
+  const loc = document.getElementById("loc"), list = document.getElementById("locs");
+  const places = ["Austin, Texas, United States", "Austin, Minnesota, United States", "Boston, Massachusetts, United States"];
+  const show = () => {
+    const q = loc.value.split(",")[0].trim().toLowerCase();
+    list.innerHTML = places.filter((p) => !q || p.toLowerCase().startsWith(q)).map((p) => `<li role="option">${p}</li>`).join("");
+    list.style.display = "block";
+  };
+  loc.addEventListener("click", show); loc.addEventListener("input", show);
+  list.addEventListener("click", (e) => { if (e.target.getAttribute("role") === "option") { loc.value = e.target.textContent; list.style.display = "none"; } });
+</script>
+</body></html>
