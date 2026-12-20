@@ -105,9 +105,17 @@ def _split_name(full: str) -> tuple[str, str]:
     return (parts[0], " ".join(parts[1:])) if len(parts) > 1 else (full.strip(), "")
 
 
-def _current_company(resume: str) -> str | None:
+def _recent_company(resume: str) -> str | None:
     m = re.search(r"^###\s+.+?[—–-]\s+(.+?)(\s*\(|$)", resume, re.M)
     return m.group(1).strip() if m else None
+
+
+def _current_company(resume: str) -> str | None:
+    """Only a job you still hold: its date line must say Present/Current/Now (an ended job is not 'current')."""
+    m = re.search(r"^###\s+.+?[—–-]\s+(.+?)(\s*\(|$)\s*\n+\s*(.+)", resume, re.M)
+    if not m:
+        return None
+    return m.group(1).strip() if re.search(r"present|current|now", m.group(3), re.I) else None
 
 
 def _docs(db: DB, job_id: str) -> dict[str, str]:
@@ -264,6 +272,16 @@ def _fill_one(page, act: dict, ctx: dict) -> str | None:
             if not path:
                 return "no file to upload"
             _loc(page, f).set_input_files(path)
+            return None
+        if f["type"] == "checkbox" and "||" in val:
+            # "Select all that apply": every listed option, each matched exactly — or nothing is ticked.
+            want = [v.strip() for v in val.split("||") if v.strip()]
+            picks = [pick_option(act["options"], v) for v in want]
+            if None in picks:
+                return f"no option matches '{want[picks.index(None)]}'"
+            for choice in picks:
+                m = next(m for m in act["members"] if m["option"] == choice)
+                _loc(page, m).check(force=True)
             return None
         if f["type"] in ("radio", "checkbox"):
             choice = pick_option(act["options"], val)
@@ -518,7 +536,7 @@ def apply_one(db: DB, job, profile, browser, live: bool, headed: bool, log: Call
     ctx = {"first": first, "last": last, "full": profile.candidate.name,
            "resume_pdf": docs.get("resume_pdf"), "cover_pdf": docs.get("cover_pdf"),
            "cover_text": Path(docs["cover_md"]).read_text() if docs.get("cover_md") else None,
-           "current_company": _current_company(resume), "resume_text": resume,
+           "current_company": _current_company(resume), "recent_company": _recent_company(resume), "resume_text": resume,
            "company": __import__("jobpilot.models", fromlist=["normalize_company"]).normalize_company(job["company"]),
            "edu": __import__("jobpilot.apply.answers", fromlist=["education"]).education(resume),
            "country": "United States" if profile.search.country.upper() in ("USA", "US", "UNITED STATES") else None}

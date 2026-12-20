@@ -221,7 +221,8 @@ def rule_answer(question: str, ftype: str, profile, ctx: dict) -> Answer | None:
         (r"linked ?in", c.linkedin or None),
         (r"github", c.github or None),
         (r"portfolio|personal (web)?site|^website|other website", c.website or c.github or None),
-        (r"current (company|employer)|most recent (company|employer)|^company$|^employer$", ctx.get("current_company")),
+        (r"most recent (company|employer)|(last|previous) (company|employer)", ctx.get("recent_company")),
+        (r"current (company|employer)|^company$|^employer$", ctx.get("current_company")),
         (r"current location|^location|where are you (currently )?(located|based)|^city", c.location or None),
     ]
     for pat, val in table:

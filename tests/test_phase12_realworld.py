@@ -347,3 +347,32 @@ def test_phone_reformatted_by_widget_counts_as_kept():
     assert same_value("+1 555 010 1234", "+15550101234")
     assert not same_value("+1 555 010 1234", "(555) 010-9999")
     assert not same_value("+1 555 010 1234", "")
+
+
+def test_select_all_that_apply_ticks_each_choice():
+    from playwright.sync_api import sync_playwright
+    from jobpilot.apply.runner import _scan, _fill_one as fill_one
+    opts = ["T-SQL/SQL Server", "Python", "Power BI", "DAX", "Snowflake", "None of these"]
+    html = "<form><fieldset><legend>Which of these have you used? *</legend>" + "".join(
+        f'<label><input type="checkbox" name="t" value="{o}">{o}</label>' for o in opts) + "</fieldset></form>"
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page()
+        pg.set_content(html)
+        members = [f for f in _scan(pg) if f["type"] == "checkbox"]
+        act = {"field": members[0], "members": members, "options": [m["option"] for m in members],
+               "answer": type("A", (), {"value": "Python || Power BI || DAX"})()}
+        err = fill_one(pg, act, {})
+        ticked = [m["option"] for m in _scan(pg) if m["type"] == "checkbox" and m["value"]]
+        bad = fill_one(pg, {**act, "answer": type("A", (), {"value": "Python || Kubernetes"})()}, {})
+        b.close()
+    assert err is None and ticked == ["Python", "Power BI", "DAX"]
+    assert bad and "Kubernetes" in bad
+
+
+def test_ended_job_is_not_current_company():
+    from jobpilot.apply.runner import _current_company, _recent_company
+    ended = "# A\n\n## Work Experience\n\n### Data Scientist — Artdai\n\nMay 2026 – November 2026\n\n- x\n"
+    now = ended.replace("November 2026", "Present")
+    assert _current_company(ended) is None and _recent_company(ended) == "Artdai"
+    assert _current_company(now) == "Artdai"

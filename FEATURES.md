@@ -106,7 +106,12 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
   labels → the one document upload is the resume (photo uploads skipped); phone widgets that re-format
   the number are compared by digits; "Were you referred by an employee?" → "No".
 - **Dashboard:** "To review" split into "Not scored yet" and "Scored (below your bar)".
-- Tests: 146 → 189, all passing.
+- **"Select all that apply"** checkboxes: answers like `Python || Power BI || DAX` tick each option,
+  matched exactly; if any one doesn't exist on the form, nothing is ticked and it asks you.
+- **Current company** is filled only if your latest job says Present (an ended job isn't "current");
+  "most recent employer" still gets it.
+- Salary expectation set to $80,000 - $100,000 (yours).
+- Tests: 146 → 191, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
 
