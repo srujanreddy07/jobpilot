@@ -374,7 +374,11 @@ def challenge_visible(page) -> bool:
         src = (fr.get_attribute("src") or "")
         if re.search(r"recaptcha.*/bframe|hcaptcha|challenges\.cloudflare", src):   # size check below skips checkbox badges
             box = fr.bounding_box()
-            if box and box["width"] > 100 and box["height"] > 100:
+            visible = fr.is_visible() and fr.evaluate(
+                "e => { for (let n = e; n; n = n.parentElement) { const s = getComputedStyle(n);"
+                " if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity === 0) return false; }"
+                " return true; }")
+            if visible and box and box["width"] > 100 and box["height"] > 100:
                 return True
     return False
 
@@ -649,15 +653,15 @@ def apply_one(db: DB, job, profile, browser, live: bool, headed: bool, log: Call
                           status="shadowed")
 
         # ---- live submit
-        if challenge_visible(page) or (target is not page and challenge_visible(target)):
+        if (challenge_visible(page) or (target is not page and challenge_visible(target))) and not headed:
             return record("live", "needs_you", {"reason": "captcha"}, shot, filled, status="needs_you")
         btn = _submit_button(target)
         if not btn:
             return record("live", "needs_you", {"reason": "no submit button found"}, shot, filled, status="needs_you")
         btn.click()
         outcome = _wait_outcome(page, 20000)
-        if outcome == "challenge" and headed:
-            log("    🧩 CAPTCHA shown — solve it in the browser window (waiting up to 3 minutes)…")
+        if outcome in ("challenge", "uncertain") and headed and not code_prompt_visible(target):
+            log("    🧩 if a CAPTCHA puzzle is showing, solve it in the browser window (waiting up to 3 minutes)…")
             outcome = _wait_outcome(page, 180000)
         if outcome != "submitted" and code_prompt_visible(target):
             if not profile.auto_apply.wait_for_email_code:
