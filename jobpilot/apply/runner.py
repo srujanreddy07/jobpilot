@@ -158,6 +158,13 @@ def plan(fields: list[dict], job, profile, db: DB, ctx: dict) -> tuple[list[dict
         if f["value"] and f["type"] not in ("file",) and not is_group:
             continue   # already filled (e.g. by the site's own resume autofill)
 
+        if f["type"] == "file" and not re.search(r"resume|cv\b|curriculum|cover|attach|photo|avatar|image", q or "", re.I):
+            # Unreadable label (e.g. Workable's "SVGs not supported…"): the only upload that takes documents
+            # is the resume; image-only uploads (profile photo) are left alone.
+            doc_uploads = [x for x in fields if x["type"] == "file" and re.search(r"pdf|\.docx?|msword", x["accept"] or "", re.I)
+                           and not re.search(r"cover", x["question"] or "", re.I)]
+            if len(doc_uploads) == 1 and doc_uploads[0] is f:
+                q = "Resume"
         ans: Answer | None = rule_answer(q, f["type"], profile, ctx)
         if ans is None and ctx.get("country") and any((o or "").strip().lower().startswith(("united states", "usa", "us "))
                                                       for o in options) \
@@ -234,6 +241,11 @@ def same_value(want: str, got: str) -> bool:
     w, g = (want or "").strip(), (got or "").strip()
     if w.lower() == g.lower():
         return True
+    # Phone widgets re-format ("+1 555 010 1234" → "(555) 010-1234", country code in a flag picker).
+    if re.fullmatch(r"[+\d\s().-]{10,}", w):
+        dw, dg = re.sub(r"\D", "", w), re.sub(r"\D", "", g)
+        if len(dg) >= 10 and dw[-10:] == dg[-10:]:
+            return True
     mw = _month_year(w)
     return bool(g) and mw is not None and mw == _month_year(g)
 

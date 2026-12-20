@@ -112,6 +112,10 @@ def rule_answer(question: str, ftype: str, profile, ctx: dict) -> Answer | None:
     if _EEO.search(q):
         return Answer("__DECLINE__", "eeo", sensitive=True)
 
+    # JobPilot finds jobs itself, so nobody referred you (a real referral is applied for by hand).
+    if re.search(r"\b(were|was|are) you referred\b|\breferred by (a|an) (current )?(employee|team member)|"
+                 r"\breferral\b.*\b(name|employee)", q) and not re.search(r"how did you hear|source", q):
+        return Answer("No", "rule")
     if c.answers.accept_agreements and _AGREEMENT.search(q):
         if ftype in ("text", "textarea", "") and re.search(r"sign|signature|full name|type your name|initials", q):
             return Answer(ctx["full"], "agreement", True)

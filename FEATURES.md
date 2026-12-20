@@ -101,7 +101,12 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
   left unsent and listed for you, so the daily run is fully automatic.
 - **State questions** ("In what state are you located?") answered from your profile location.
 - Mode switched to **live** at your request; daily cap 15; only fully-filled 80+ jobs are submitted.
-- Tests: 146 → 184, all passing.
+- **Workable + BambooHR:** added to the daily board sweep (21,124 boards checked) and scored first.
+  Workable verified on a real form (Kooth): fills completely. Fixes found there: unreadable upload
+  labels → the one document upload is the resume (photo uploads skipped); phone widgets that re-format
+  the number are compared by digits; "Were you referred by an employee?" → "No".
+- **Dashboard:** "To review" split into "Not scored yet" and "Scored (below your bar)".
+- Tests: 146 → 189, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
 

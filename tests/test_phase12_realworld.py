@@ -314,3 +314,36 @@ def test_state_question_from_profile_location(profile, tmp_path):
          "options": ["Alabama", "New Hampshire", "New Jersey", "Outside of the US"]}
     acts, missing = plan([f], {"company": "Protective", "id": "x"}, profile, DB(tmp_path / "t.db"), CTX)
     assert not missing and acts[0]["answer"].value == "New Hampshire"
+
+
+def test_workable_unlabelled_uploads(profile, tmp_path):
+    # Real Workable markup (2026-12-20): both uploads are labelled "SVGs not supported by this browser."
+    from jobpilot.apply.runner import plan
+    from jobpilot.db import DB
+    base = {"tag": "input", "role": "", "value": "", "option": "", "options": [], "id": ""}
+    avatar = {**base, "jp": "a", "type": "file", "name": "avatar", "required": False,
+              "question": "SVGs not supported by this browser.", "accept": ".jpg,.png,image/png"}
+    resume = {**base, "jp": "r", "type": "file", "name": "resume", "required": True,
+              "question": "SVGs not supported by this browser.", "accept": ".pdf,.doc,.docx,application/pdf"}
+    acts, missing = plan([avatar, resume], {"company": "Uster", "id": "x"}, profile, DB(tmp_path / "t.db"), CTX)
+    assert not missing
+    assert [a["field"]["jp"] for a in acts] == ["r"] and acts[0]["answer"].value == "FILE:resume"
+
+
+@pytest.mark.parametrize("q", ["were you referred by a current employee? if yes, please enter their name",
+                               "were you referred by an employee?"])
+def test_referral_is_no(profile, q):
+    assert rule_answer(q, "text", profile, CTX).value == "No"
+
+
+def test_how_did_you_hear_not_treated_as_referral(profile):
+    a = rule_answer("how did you hear about us? (referral, job board, other)", "text", profile, CTX)
+    assert a is None or a.value != "No"
+
+
+def test_phone_reformatted_by_widget_counts_as_kept():
+    from jobpilot.apply.runner import same_value
+    assert same_value("+1 555 010 1234", "(555) 010-1234")
+    assert same_value("+1 555 010 1234", "+15550101234")
+    assert not same_value("+1 555 010 1234", "(555) 010-9999")
+    assert not same_value("+1 555 010 1234", "")
