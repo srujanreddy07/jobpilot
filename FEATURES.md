@@ -92,7 +92,12 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
 - **Resume links:** LinkedIn, GitHub, email and each project name are clickable (dark blue, no
   underline). Links always come from your master resume (`sync_links`), never from the AI.
 - **Apply bar raised to 80:** only jobs scoring 80–100 are tailored or applied to (your rule).
-- Tests: 146 → 179, all passing.
+- **Email verification codes (Greenhouse):** on a live submit, JobPilot waits up to 15 min for the code
+  emailed to you (put it in `~/jobpilot-data/verification_code.txt`, or tell Claude), types it, submits.
+  No code in time → nothing is sent, the job is parked.
+- **`search.prefer_ats`** (default Greenhouse, Lever, Ashby): jobs JobPilot can submit itself are scored
+  and tailored first; Indeed results cut from 30 to 15 per title.
+- Tests: 146 → 182, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
 

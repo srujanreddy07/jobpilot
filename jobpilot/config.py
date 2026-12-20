@@ -81,6 +81,8 @@ class Search(_Strict):
     min_salary: int = Field(0, ge=0)                  # yearly; 0 = don't filter. Jobs without salary pass.
     experience_levels: list[Literal["intern", "entry", "mid", "senior", "staff", "manager"]] = []
     blacklist_companies: list[str] = []
+    # Sites JobPilot can submit on its own: their jobs are scored and tailored first.
+    prefer_ats: list[str] = ["greenhouse", "lever", "ashby"]
 
     @field_validator("titles", "exclude_titles", "keywords", "blacklist_companies")
     @classmethod

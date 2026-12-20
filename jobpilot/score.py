@@ -109,11 +109,19 @@ def cache_key(job, resume: str, model: str) -> str:
     return h.hexdigest()[:24]
 
 
+def prefer_sql(profile) -> str:
+    """SQL boost for jobs on sites JobPilot can submit itself (search.prefer_ats)."""
+    ats = [a for a in profile.search.prefer_ats if a.isalnum()]
+    return f"CASE WHEN ats IN ({','.join(repr(a) for a in ats)}) THEN 1 ELSE 0 END" if ats else "0"
+
+
 def candidates(db: DB, profile, limit: int):
-    # Fresh postings first: applying in the first 1-2 days gets far more replies.
+    # Jobs JobPilot can submit itself come first (prefer_ats), then fresh postings: applying in the
+    # first 1-2 days gets far more replies.
     return db.jobs("status='new' AND jd_status='ok' AND COALESCE(prescore,0) >= ?",
                    (profile.ai.min_prescore_for_ai,),
-                   order="COALESCE(prescore,0) + CASE WHEN posted_at >= date('now','-2 days') THEN 0.15 "
+                   order=f"{prefer_sql(profile)} * 0.25 + COALESCE(prescore,0) + "
+                         "CASE WHEN posted_at >= date('now','-2 days') THEN 0.15 "
                          "WHEN posted_at >= date('now','-4 days') THEN 0.05 ELSE 0 END DESC", limit=limit * 3)
 
 

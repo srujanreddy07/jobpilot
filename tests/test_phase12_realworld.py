@@ -249,3 +249,53 @@ def test_sync_links_restores_master_links():
     assert "### [JobPilot: Agent](https://github.com/x/jobpilot) — Python, Claude" in out
     assert "did it better" in out
     assert sync_links(out, master) == out          # idempotent
+
+
+GH_CODE_PAGE = """<html><body><form><p>A verification code was sent to someone@example.com. To submit your application,
+enter the 8-character code to confirm you're a human.</p>
+<div>""" + "".join(f'<input maxlength="1" id="c{i}">' for i in range(8)) + """</div>
+<button type="submit">Submit application</button></form></body></html>"""
+
+
+def test_email_code_prompt_detected_and_entered():
+    from playwright.sync_api import sync_playwright
+    from jobpilot.apply.runner import code_prompt_visible, enter_code
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page()
+        pg.set_content(GH_CODE_PAGE)
+        assert code_prompt_visible(pg)
+        enter_code(pg, "AB12CD34")
+        got = "".join(pg.locator(f"#c{i}").input_value() for i in range(8))
+        pg.set_content("<html><body><p>Thank you for applying.</p></body></html>")
+        assert not code_prompt_visible(pg)
+        b.close()
+    assert got == "AB12CD34"
+
+
+def test_wait_for_code_reads_and_removes_file(tmp_path, monkeypatch):
+    from jobpilot.apply import runner
+    f = tmp_path / "verification_code.txt"
+    monkeypatch.setattr(runner, "code_file", lambda: f)
+    import threading
+    threading.Timer(0.5, lambda: f.write_text(" ab12 cd34\n")).start()
+    assert runner.wait_for_code(lambda m: None, minutes=1) == "ab12cd34"
+    assert not f.exists()
+
+
+def test_fillable_sites_are_scored_and_tailored_first(profile, tmp_path):
+    from jobpilot.db import DB
+    from jobpilot.models import Job
+    from jobpilot.score import candidates
+    db = DB(tmp_path / "t.db")
+    ids = {}
+    for ats, url in (("indeed", "https://www.indeed.com/viewjob?jk=1"),
+                     ("greenhouse", "https://job-boards.greenhouse.io/acme/jobs/1")):
+        jid, _ = db.upsert_job(Job(url=url, title="AI Engineer", company=ats, source="t"))
+        ids[ats] = jid
+        with db.tx():
+            db.conn.execute("UPDATE jobs SET ats=?, jd_status='ok', prescore=0.5, status='new' WHERE id=?", (ats, jid))
+    profile.ai.min_prescore_for_ai = 0
+    assert candidates(db, profile, 5)[0]["id"] == ids["greenhouse"]
+    profile.search.prefer_ats = []
+    assert {r["id"] for r in candidates(db, profile, 5)} == set(ids.values())

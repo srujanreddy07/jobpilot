@@ -16,6 +16,7 @@ from . import paths
 from .db import DB, now
 from .factcheck import check_cover_letter, check_resume
 from .llm import LLMError, get_backend
+from .score import prefer_sql
 
 PROMPT_VERSION = "tailor-v1"
 
@@ -168,7 +169,7 @@ def tailor_jobs(db: DB, profile, log: Callable[[str], None] = print, max_jobs: i
             log(f"  tailoring: daily budget of {profile.ai.daily_tailor_budget} used up")
             return {"tailored": 0, "skipped": "budget"}
         rows = db.jobs("status='scored' AND score >= ?", (profile.ai.min_score_to_tailor,),
-                       order="score DESC", limit=left)
+                       order=f"{prefer_sql(profile)} DESC, score DESC", limit=left)
     if not rows:
         log("  tailoring: no jobs at or above the tailoring threshold yet")
         return {"tailored": 0}

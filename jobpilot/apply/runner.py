@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import datetime
 from importlib import resources
 from pathlib import Path
@@ -314,6 +315,53 @@ def challenge_visible(page) -> bool:
     return False
 
 
+_CODE_PROMPT = re.compile(r"(verification|security|confirmation) code (was|has been) sent|enter the \d+-character code|"
+                          r"enter (the|your) (verification|security) code", re.I)
+CODE_WAIT_MINUTES = 15
+
+
+def code_prompt_visible(page) -> bool:
+    """The site emailed a one-time code that must be typed before it accepts the application (Greenhouse)."""
+    try:
+        return bool(_CODE_PROMPT.search(page.locator("body").inner_text(timeout=5000)))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def code_file() -> Path:
+    return paths.data_home() / "verification_code.txt"
+
+
+def wait_for_code(log, minutes: int = CODE_WAIT_MINUTES) -> str | None:
+    """Wait for you (or Claude, on your word) to put the emailed code in ~/jobpilot-data/verification_code.txt."""
+    f = code_file()
+    f.unlink(missing_ok=True)                      # never reuse an old code
+    log(f"    📧 the site emailed you a verification code. Put it in {f} "
+        f"(or tell Claude) — waiting up to {minutes} min…")
+    deadline = datetime.now().timestamp() + minutes * 60
+    while datetime.now().timestamp() < deadline:
+        if f.exists():
+            code = re.sub(r"\s", "", f.read_text(encoding="utf-8"))
+            f.unlink(missing_ok=True)
+            if code:
+                return code
+        time.sleep(2)
+    return None
+
+
+def enter_code(page, code: str) -> None:
+    """Type the code into the one-character boxes (they auto-advance) or a single code field."""
+    boxes = page.locator('input[maxlength="1"]:visible')
+    if boxes.count() >= len(code):
+        for i, ch in enumerate(code):
+            boxes.nth(i).fill(ch)
+    else:
+        box = page.locator('input[autocomplete="one-time-code"]:visible, input[name*="code" i]:visible, '
+                           'input[id*="code" i]:visible').first
+        box.fill(code)
+    page.wait_for_timeout(300)
+
+
 def _submit_button(page):
     for sel in ('button[type="submit"]:visible', 'input[type="submit"]:visible',
                 'button:visible:text-matches("submit( application)?|apply( now)?", "i")'):
@@ -547,6 +595,19 @@ def apply_one(db: DB, job, profile, browser, live: bool, headed: bool, log: Call
         if outcome == "challenge" and headed:
             log("    🧩 CAPTCHA shown — solve it in the browser window (waiting up to 3 minutes)…")
             outcome = _wait_outcome(page, 180000)
+        if outcome != "submitted" and code_prompt_visible(target):
+            code = wait_for_code(log)
+            if not code:
+                shot2 = out / f"form-needs-code-{stamp}.png"
+                page.screenshot(path=str(shot2), full_page=True)
+                log("    ⏳ no code received in time — nothing was sent; run it again when you can check your email")
+                return record("live", "needs_you", {"reason": "email verification code not entered in time"},
+                              shot2, filled, status="needs_you")
+            enter_code(target, code)
+            btn = _submit_button(target)
+            if btn:
+                btn.click()
+            outcome = _wait_outcome(page, 25000)
         shot2 = out / f"form-submitted-{stamp}.png"
         page.screenshot(path=str(shot2), full_page=True)
         if outcome == "submitted":
