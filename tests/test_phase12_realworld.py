@@ -376,3 +376,33 @@ def test_ended_job_is_not_current_company():
     now = ended.replace("November 2026", "Present")
     assert _current_company(ended) is None and _recent_company(ended) == "Artdai"
     assert _current_company(now) == "Artdai"
+
+
+def _job(desc="", lo=None, hi=None):
+    return {"description": desc, "salary_min": lo, "salary_max": hi, "company": "Acme", "id": "x"}
+
+
+def test_salary_ask_is_5k_below_posted_max(profile):
+    from jobpilot.apply.runner import salary_ask
+    profile.candidate.answers.salary_expectation = "$80,000 - $100,000"
+    # real Protective wording (2026-12-20)
+    d = "Protective's targeted compensation for this position is $70k-$110k. Actual salaries may vary."
+    assert salary_ask(_job(d), profile) == "$105,000"
+    assert salary_ask(_job("", 120000, 150000), profile) == "$145,000"
+    assert salary_ask(_job("", 100000, 103000), profile) == "$100,000"          # never below the bottom
+    assert salary_ask(_job("We are a $5B company with 10,000 customers."), profile) == "$80,000 - $100,000"
+
+
+def test_optional_location_left_blank_required_filled(profile, tmp_path):
+    from jobpilot.apply.runner import plan
+    from jobpilot.db import DB
+    profile.candidate.location = "Manchester, NH"
+    base = {"tag": "input", "role": "", "value": "", "option": "", "options": [], "id": "", "name": "", "accept": ""}
+    opt = {**base, "jp": "a", "type": "text", "required": False, "question": "Current location"}
+    req = {**base, "jp": "b", "type": "text", "required": True, "question": "Current location *"}
+    reloc = {**base, "jp": "c", "type": "select-one", "tag": "select", "required": False,
+             "question": "Are you open to relocation?", "options": ["Yes", "No"]}
+    profile.candidate.answers.willing_to_relocate = True
+    acts, _ = plan([opt, req, reloc], {"company": "Acme", "id": "x", "description": "", "salary_min": None,
+                                       "salary_max": None}, profile, DB(tmp_path / "t.db"), CTX)
+    assert [a["field"]["jp"] for a in acts] == ["b", "c"]

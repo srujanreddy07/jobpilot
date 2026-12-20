@@ -105,6 +105,31 @@ def _split_name(full: str) -> tuple[str, str]:
     return (parts[0], " ".join(parts[1:])) if len(parts) > 1 else (full.strip(), "")
 
 
+_PAY_WORDS = re.compile(r"salary|compensation|pay range|base pay|pay rate|wage|\bOTE\b|annual pay", re.I)
+
+
+def posted_salary_range(job) -> tuple[float | None, float | None]:
+    """The job's own posted pay range: salary fields first, else the text around pay words in the description."""
+    lo, hi = job["salary_min"], job["salary_max"]
+    if lo and hi:
+        return float(lo), float(hi)
+    from ..sources._http import parse_salary
+    desc = job["description"] or ""
+    for m in _PAY_WORDS.finditer(desc):
+        lo, hi = parse_salary(desc[max(0, m.start() - 60): m.end() + 160])
+        if lo and hi and hi > lo:
+            return lo, hi
+    return None, None
+
+
+def salary_ask(job, profile) -> str:
+    """Posted range → $5,000 below its top (never below its bottom). No range → your own expectation."""
+    lo, hi = posted_salary_range(job)
+    if lo and hi:
+        return f"${max(lo, hi - 5000):,.0f}"
+    return profile.candidate.answers.salary_expectation
+
+
 def _recent_company(resume: str) -> str | None:
     m = re.search(r"^###\s+.+?[—–-]\s+(.+?)(\s*\(|$)", resume, re.M)
     return m.group(1).strip() if m else None
@@ -173,6 +198,9 @@ def plan(fields: list[dict], job, profile, db: DB, ctx: dict) -> tuple[list[dict
                            and not re.search(r"cover", x["question"] or "", re.I)]
             if len(doc_uploads) == 1 and doc_uploads[0] is f:
                 q = "Resume"
+        if not required and re.search(r"\blocation\b|\baddress\b|\bcity\b|where (are )?you (currently )?(located|based|live)|"
+                                      r"\bzip\b|postal|county|\bstate\b", q or "", re.I):
+            continue    # you asked: don't give your location unless the form requires it
         ans: Answer | None = rule_answer(q, f["type"], profile, ctx)
         if ans is None and ctx.get("country") and any((o or "").strip().lower().startswith(("united states", "usa", "us "))
                                                       for o in options) \
@@ -536,7 +564,7 @@ def apply_one(db: DB, job, profile, browser, live: bool, headed: bool, log: Call
     ctx = {"first": first, "last": last, "full": profile.candidate.name,
            "resume_pdf": docs.get("resume_pdf"), "cover_pdf": docs.get("cover_pdf"),
            "cover_text": Path(docs["cover_md"]).read_text() if docs.get("cover_md") else None,
-           "current_company": _current_company(resume), "recent_company": _recent_company(resume), "resume_text": resume,
+           "salary_ask": salary_ask(job, profile), "current_company": _current_company(resume), "recent_company": _recent_company(resume), "resume_text": resume,
            "company": __import__("jobpilot.models", fromlist=["normalize_company"]).normalize_company(job["company"]),
            "edu": __import__("jobpilot.apply.answers", fromlist=["education"]).education(resume),
            "country": "United States" if profile.search.country.upper() in ("USA", "US", "UNITED STATES") else None}

@@ -182,7 +182,8 @@ def rule_answer(question: str, ftype: str, profile, ctx: dict) -> Answer | None:
         return Answer(_yn(sa.over_18), "profile") if sa.over_18 is not None else None
     if re.search(r"salary|compensation|pay (expectation|requirement|range)|desired (pay|rate|base)|expected (pay|base)", q) \
             and ftype in ("text", "textarea", ""):
-        return Answer(sa.salary_expectation, "profile") if sa.salary_expectation else None
+        val = ctx.get("salary_ask") or sa.salary_expectation
+        return Answer(val, "profile") if val else None
     if re.search(r"(earliest|when can you|available to) start|start date|notice period|availability to start", q) \
             and ftype in ("text", "textarea", "", "date"):
         return Answer(sa.earliest_start, "profile") if sa.earliest_start else None

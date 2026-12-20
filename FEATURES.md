@@ -111,7 +111,11 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
 - **Current company** is filled only if your latest job says Present (an ended job isn't "current");
   "most recent employer" still gets it.
 - Salary expectation set to $80,000 - $100,000 (yours).
-- Tests: 146 → 191, all passing.
+- **Salary from the posting:** if the job posts a range, JobPilot asks for $5,000 below its top (never
+  below its bottom), read from the salary fields or from text next to pay words in the description;
+  no range → your own expectation.
+- **Location only when required:** optional location/address/city/ZIP fields are left blank.
+- Tests: 146 → 193, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
 
