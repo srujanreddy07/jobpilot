@@ -372,7 +372,7 @@ def challenge_visible(page) -> bool:
     """A CAPTCHA puzzle the user must solve is on screen (invisible badges don't count)."""
     for fr in page.locator("iframe").all():
         src = (fr.get_attribute("src") or "")
-        if re.search(r"recaptcha.*/bframe|hcaptcha.*frame=challenge|challenges\.cloudflare", src):
+        if re.search(r"recaptcha.*/bframe|hcaptcha|challenges\.cloudflare", src):   # size check below skips checkbox badges
             box = fr.bounding_box()
             if box and box["width"] > 100 and box["height"] > 100:
                 return True
