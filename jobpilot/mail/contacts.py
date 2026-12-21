@@ -35,8 +35,15 @@ def company_key(company: str) -> str:
     return normalize_company(company)
 
 
-NEVER_IN = re.compile(r"accommodat|eeo|complian|privacy|legal|no-?reply|donotreply|security|abuse|gdpr|unsubscribe|"
+NEVER_IN = re.compile(r"accommodat|assist|eeo|complian|privacy|legal|no-?reply|donotreply|security|abuse|gdpr|unsubscribe|"
                       r"benefit|payroll|ethic|whistle|fraud|disabilit|ada\b|verify|background|i9|everify", re.I)
+
+
+_NOT_RECRUITER_CONTEXT = re.compile(
+    r"accommodat|disabilit|accessib|reasonable adjust|assistance (with|completing|in completing)|"
+    r"(help|trouble|difficult\w*|issues?) (with|applying|completing)|technical (issue|difficult)|"
+    r"\beeo\b|equal (employment )?opportunity|fraud|scam|phishing|privacy|data (protection|request)|"
+    r"background check|e-?verify|benefits? (question|plan)|payroll|whistle", re.I)
 
 
 def _rank(addr: str, name_hint: str = "", context: str = "") -> int:
@@ -64,6 +71,18 @@ def from_text(text: str, company_domain: str | None = None) -> list[tuple[str, i
         r = _rank(e, context=ctx)
         if r < 0:
             continue
+        # The sentence around the address says what it is for. An accommodation / accessibility /
+        # application-help / fraud contact is never a recruiter: a job pitch there is inappropriate.
+        s0 = 0
+        for sep in (". ", "? ", "! ", "\n"):
+            i = text.rfind(sep, 0, m.start())
+            if i != -1:
+                s0 = max(s0, i + len(sep))
+        s0 = max(s0, m.start() - 400)
+        prev = [p.end() for p in EMAIL_RX.finditer(text, s0, m.start())]
+        lead_in = text[(prev[-1] if prev else s0): m.start()]     # words leading up to THIS address
+        if _NOT_RECRUITER_CONTEXT.search(lead_in):
+            continue
         if company_domain and e.endswith("@" + company_domain):
             r += 10
         out[e] = max(out.get(e, (0, ""))[0], r), " ".join(ctx.split())
@@ -88,7 +107,7 @@ def company_domain(job) -> str | None:
         root = ".".join(parts[-2:])
         if key and key[:5] in root.replace("-", ""):
             return root
-    return None
+    return None   # never guess a domain: a wrong guess (world.com for 'World Class Industries') emails a stranger
 
 
 def _robots_ok(base: str) -> urllib.robotparser.RobotFileParser | None:

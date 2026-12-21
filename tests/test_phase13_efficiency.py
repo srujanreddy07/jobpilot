@@ -139,3 +139,20 @@ def test_assist_with_nothing_parked(capsys):
     main(["init"])
     assert main(["apply", "--assist"]) == 0
     assert "Nothing waiting" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("text", [   # real postings (2026-12-20): both were picked as "recruiters" before
+    "Accommodations for Applicants with a Disability:\nIf you require an accommodation to complete the application "
+    "and recruitment process due to a disability, please email pat.lee@insure.test. This information will be held",
+    "If you need assistance completing your application, contact applyassistance@corp.test.",
+    "Beware of recruitment fraud. Report suspicious messages to recruiting.security@acme.test.",
+])
+def test_accommodation_and_help_contacts_never_used(text):
+    from jobpilot.mail.contacts import from_text
+    assert from_text(text, "acme.test") == []
+
+
+def test_real_recruiter_in_posting_is_used():
+    from jobpilot.mail.contacts import from_text
+    got = from_text("Questions about the role? Reach out to our recruiter Jane at jane.doe@acme.test.", "acme.test")
+    assert got and got[0][0] == "jane.doe@acme.test"
