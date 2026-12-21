@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -202,6 +203,24 @@ def cmd_apply(args: argparse.Namespace) -> int:
     from .db import DB
     profile = load_profile()
     live = True if args.live else False if args.test else None
+    if args.assist:
+        # Every job parked only because a person must clear a check (CAPTCHA, or an emailed code while
+        # email isn't connected): open each in a visible window, fully filled; you solve, it submits.
+        db = DB()
+        ids = []
+        for r in db.conn.execute(
+                "SELECT j.id, j.score, a.detail FROM jobs j JOIN applications a ON a.id = "
+                "(SELECT MAX(id) FROM applications WHERE job_id = j.id) WHERE j.status = 'needs_you' "
+                "AND j.score >= ? ORDER BY j.score DESC", (profile.auto_apply.min_score,)):
+            if re.search(r"captcha|verification code|uncertain", r["detail"] or "", re.I):
+                ids.append(r["id"])
+        if not ids:
+            print("Nothing waiting for a CAPTCHA or code.")
+            return 0
+        print(f"{len(ids)} application(s) need you to solve a check. A browser opens for each; "
+              f"solve it there (3 minutes each). Nothing is sent unless the site accepts it.")
+        apply_jobs(db, profile, live=True, job_ids=ids, headed=True)
+        return 0
     if live and not args.job_ids and profile.auto_apply.mode != "live":
         print("Refusing --live for a batch while auto_apply.mode is 'shadow' in profile.yml.\n"
               "Pass job ids to submit specific jobs, or set mode: live after reviewing test fills.", file=sys.stderr)
@@ -496,6 +515,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--test", action="store_true", help="fill + screenshot only, never submit")
     g.add_argument("--live", action="store_true", help="really submit (still gated: no CAPTCHA bypass, daily cap)")
     s.add_argument("--show", action="store_true", help="show the browser window (lets you solve a CAPTCHA)")
+    s.add_argument("--assist", action="store_true",
+                   help="submit every 80+ job parked on a CAPTCHA/code, one visible window at a time")
     s.set_defaults(func=cmd_apply)
 
     s = sub.add_parser("run", help="the full loop: inbox → scan → process → score → tailor → apply → outreach → notify")

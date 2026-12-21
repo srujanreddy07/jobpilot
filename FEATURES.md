@@ -125,7 +125,12 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
   Backtest: Haiku scored one Opus-82 job at 42 and a 72 at 38, so a 60 cut-off would have lost good jobs;
   30 loses none. Resume links are stripped from AI prompts (fewer tokens).
 - **Outreach config added** (auto, 80+, 5/day, before or after applying) — switches on with email.
-- Tests: 146 → 212, all passing.
+- **Emailed codes read automatically:** with email connected, JobPilot reads the security code from your
+  inbox (read-only, BODY.PEEK: nothing marked read or moved; only mail that arrived after Submit) and
+  types it — Greenhouse becomes fully automatic.
+- **`jobpilot apply --assist`:** every 80+ job parked on a CAPTCHA/code opens in turn in a visible window,
+  fully filled; you solve the check, it confirms the submission.
+- Tests: 146 → 219, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
 

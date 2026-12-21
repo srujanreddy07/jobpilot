@@ -658,11 +658,29 @@ def apply_one(db: DB, job, profile, browser, live: bool, headed: bool, log: Call
         btn = _submit_button(target)
         if not btn:
             return record("live", "needs_you", {"reason": "no submit button found"}, shot, filled, status="needs_you")
+        from datetime import timezone as _tz
+        submit_at = datetime.now(_tz.utc)
         btn.click()
         outcome = _wait_outcome(page, 20000)
         if outcome in ("challenge", "uncertain") and headed and not code_prompt_visible(target):
             log("    🧩 if a CAPTCHA puzzle is showing, solve it in the browser window (waiting up to 3 minutes)…")
             outcome = _wait_outcome(page, 180000)
+        if outcome != "submitted" and code_prompt_visible(target) and profile.email.enabled:
+            # Fully automatic: read the code from your inbox (read-only) and type it in.
+            from ..mail.account import Account, MailError
+            from ..mail.codes import wait_for_emailed_code
+            try:
+                log("    📧 reading the emailed verification code from your inbox…")
+                auto_code = wait_for_emailed_code(Account.from_profile(profile), submit_at, minutes=3)
+            except MailError as e:
+                log(f"    ⚠️  could not read your inbox: {e}")
+                auto_code = None
+            if auto_code:
+                enter_code(target, auto_code)
+                btn = _submit_button(target)
+                if btn:
+                    btn.click()
+                outcome = _wait_outcome(page, 25000)
         if outcome != "submitted" and code_prompt_visible(target):
             if not profile.auto_apply.wait_for_email_code:
                 shot2 = out / f"form-needs-code-{stamp}.png"

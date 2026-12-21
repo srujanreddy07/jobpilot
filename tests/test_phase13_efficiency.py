@@ -90,3 +90,52 @@ def test_two_stage_scoring_skips_main_model_for_clear_misfits(monkeypatch):
     assert sorted(calls) == ["cheap", "cheap", "main"]          # misfit never reaches the main model
     got = {r["title"]: r["score"] for r in db.jobs("status='scored'")}
     assert got == {"Android Engineer": 10, "AI Engineer": 75}
+
+
+GH_MAIL = ("Hi Alex,\n\nCopy and paste this code into the security code field on your application: Ab3dE9xQ\n\n"
+           "After you enter the code, resubmit your application.\n\nThanks,\nGreenhouse")
+
+
+@pytest.mark.parametrize("subject,body,code", [
+    ("Security code for your application to Acme", GH_MAIL, "Ab3dE9xQ"),
+    ("Your verification code", "Your verification code is 482913. It expires in 10 minutes.", "482913"),
+    ("Verify your email", "Enter this one-time code:\n\n  K7P2QX9M  \n\nIt expires soon.", "K7P2QX9M"),
+    ("Interview invite", "Are you free Tuesday? Use code word pineapple.", None),
+    ("Security code", "Please enter the security code field below to continue.", None),
+])
+def test_extract_code(subject, body, code):
+    from jobpilot.mail.codes import extract_code
+    assert extract_code(subject, body) == code
+
+
+def test_wait_for_emailed_code_reads_only_new_mail():
+    from datetime import datetime, timedelta, timezone
+    from email.message import EmailMessage
+    from email.utils import format_datetime
+    from jobpilot.mail.codes import wait_for_emailed_code
+    t0 = datetime.now(timezone.utc)
+
+    def mail(code, when):
+        m = EmailMessage()
+        m["Subject"], m["Date"] = "Security code for your application", format_datetime(when)
+        m.set_content(f"Copy and paste this code into the security code field on your application: {code}")
+        return m.as_bytes()
+
+    msgs = {b"1": mail("OLDc0de1", t0 - timedelta(hours=2)), b"2": mail("NEWc0de2", t0 + timedelta(seconds=20))}
+
+    class FakeImap:
+        fetched_peek = True
+        def select(self, box, readonly=False): assert readonly
+        def search(self, *a): return "OK", [b"1 2"]
+        def fetch(self, i, what):
+            assert "PEEK" in what          # never marks your mail as read
+            return "OK", [(b"x", msgs[i])]
+
+    assert wait_for_emailed_code(None, t0, minutes=0.05, poll_s=0.01, imap=FakeImap()) == "NEWc0de2"
+
+
+def test_assist_with_nothing_parked(capsys):
+    from jobpilot.cli import main
+    main(["init"])
+    assert main(["apply", "--assist"]) == 0
+    assert "Nothing waiting" in capsys.readouterr().out
