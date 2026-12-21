@@ -183,3 +183,42 @@ def test_restore_skills_puts_back_only_master_skills():
     assert set(got) == {"SQL", "Docker"}                       # Kubernetes is not yours: never added
     assert "- **Data:** Python, SQL, Docker" in out or "- **Data:** Python, Docker, SQL" in out
     assert "Kubernetes" not in out
+
+
+def test_yc_jobs_from_live_boards(monkeypatch, tmp_path):
+    import json, time
+    from jobpilot.cli import main
+    from jobpilot.config import load_profile
+    from jobpilot.sources import yc
+    main(["init"])
+    p = load_profile()
+    p.search.titles = ["Software Engineer"]
+    yc._cache_path().write_text(json.dumps({"fetched": time.time(), "boards": [
+        {"name": "NewCo", "batch": "Summer 2025", "team_size": 12, "one_liner": "AI for X", "ats": "ashby", "board": "newco"},
+        {"name": "OldCo", "batch": "Winter 2012", "team_size": 900, "one_liner": "", "ats": "ashby", "board": "oldco"}]}))
+    calls = []
+
+    def fake_jobs(s, ats, board):
+        calls.append(board)
+        return [{"title": "Software Engineer", "jobUrl": f"https://jobs.ashbyhq.com/{board}/1", "location": "NYC",
+                 "descriptionPlain": "Build things.", "publishedAt": "2026-12-18T00:00:00Z"},
+                {"title": "Account Executive", "jobUrl": f"https://jobs.ashbyhq.com/{board}/2"}]
+    monkeypatch.setattr(yc, "_jobs_from", fake_jobs)
+    jobs = yc.fetch(p, lambda m: None)
+    assert calls == ["newco"]                              # funded before min_batch_year: skipped
+    assert [j.title for j in jobs] == ["Software Engineer"] # off-target titles dropped
+    assert jobs[0].description.startswith("[YC Summer 2025 startup")
+
+
+def test_live_board_jobs_get_longer_age_window():
+    from datetime import date
+    from jobpilot.cli import main
+    from jobpilot.config import load_profile
+    from jobpilot.filters import check
+    main(["init"])
+    p = load_profile()
+    p.search.titles = ["Software Engineer"]
+    job = {"title": "Software Engineer", "company": "NewCo", "location": "New York, NY", "description": "Python",
+           "posted_at": "2026-12-01", "source": "yc", "remote": 0, "salary_min": None, "salary_max": None, "ats": "ashby"}
+    assert check(job, p, today=date(2026, 12, 21))[0]
+    assert not check({**job, "source": "jobspy"}, p, today=date(2026, 12, 21))[0]

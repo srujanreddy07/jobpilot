@@ -151,6 +151,13 @@ def is_us(profile) -> bool:
     return profile.search.country.strip().upper() in ("USA", "US", "UNITED STATES")
 
 
+def _get(row, key):
+    try:
+        return row[key]
+    except (KeyError, IndexError):
+        return None
+
+
 def check(job, profile, today: date | None = None) -> tuple[bool, str]:
     """job: a sqlite Row or dict with jobs-table columns. Returns (passes, reason)."""
     s = profile.search
@@ -166,8 +173,10 @@ def check(job, profile, today: date | None = None) -> tuple[bool, str]:
     if job["posted_at"]:
         try:
             posted = date.fromisoformat(job["posted_at"][:10])
-            if posted < (today or date.today()) - timedelta(days=s.max_age_days):
-                return False, f"posted {posted.isoformat()}, older than {s.max_age_days} days"
+            # Jobs read straight from a company's live board are still open, so they get a longer window.
+            max_age = s.max_age_days_live_board if _get(job, "source") == "yc" else s.max_age_days
+            if posted < (today or date.today()) - timedelta(days=max_age):
+                return False, f"posted {posted.isoformat()}, older than {max_age} days"
         except ValueError:
             pass
 

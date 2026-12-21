@@ -12,7 +12,7 @@ from typing import Callable
 from ..db import DB
 from ..models import Job
 from ..titles import title_ok
-from . import apis, careerops, jobspy_src
+from . import apis, careerops, jobspy_src, yc
 
 Fetcher = Callable[[object, Callable[[str], None]], list[Job]]
 
@@ -28,6 +28,7 @@ def enabled_sources(profile) -> dict[str, Fetcher]:
         "jobicy": (s.jobicy, apis.jobicy),
         "arbeitnow": (s.arbeitnow, apis.arbeitnow),
         "hn": (s.hn_whos_hiring, apis.hn_whos_hiring),
+        "yc": (s.yc.enabled, yc.fetch),
     }
     return {name: fn for name, (on, fn) in table.items() if on}
 

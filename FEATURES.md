@@ -137,7 +137,16 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
 - **Outreach safety:** addresses in accommodation / disability / application-help / fraud / privacy sentences
   are never treated as recruiters (2 of 2 "recruiter" addresses found in real 80+ postings were exactly
   that). Guessing company domains was tried and rejected: 3 of 9 guesses were the wrong organization.
-- Tests: 146 → 223, all passing.
+- **New source: Y Combinator startups (funded since 2021) that are hiring.** Public YC directory
+  (yc-oss `hiring.json`, 1,469 companies) → each company's public Ashby/Greenhouse/Lever board, found
+  once a week and cached (562 found; 134 were not in the 21k-board sweep). Live boards list only open roles,
+  so they get a 30-day age window instead of 7. First run: 697 matching titles → 24 passed filters →
+  2 scored 80+ (Hedge New Grad 88, Tennr 82), both on Ashby = auto-apply.
+- **Real skills added to the master resume** (confirmed by you): keyword match across 60+ jobs 48% → 61%;
+  re-scoring 33 jobs (60–79) moved 6 to 80+ (The Hartford 78→88, Savage 76→84 …), and 2 went down.
+- Tailoring now puts back posting skills from your master resume that the AI dropped.
+- Inbox: job adverts and job alerts are no longer counted as interview invites.
+- Tests: 146 → 230, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
 

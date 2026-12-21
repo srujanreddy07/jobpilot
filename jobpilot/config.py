@@ -78,6 +78,7 @@ class Search(_Strict):
     locations: list[str] = ["United States"]          # search locations for keyword boards
     remote: Literal["any", "remote_only", "no_remote"] = "any"
     max_age_days: int = Field(7, ge=1, le=60)
+    max_age_days_live_board: int = Field(30, ge=1, le=120)   # YC boards list only open roles
     min_salary: int = Field(0, ge=0)                  # yearly; 0 = don't filter. Jobs without salary pass.
     experience_levels: list[Literal["intern", "entry", "mid", "senior", "staff", "manager"]] = []
     blacklist_companies: list[str] = []
@@ -119,6 +120,12 @@ class JobSpySource(_Strict):
     timeout_seconds: int = Field(180, ge=10, le=1800)
 
 
+class YCSource(_Strict):
+    enabled: bool = True
+    # A YC batch is a funding round: only startups funded this year or later (recent = growing teams).
+    min_batch_year: int = Field(2021, ge=2005, le=2100)
+
+
 class Sources(_Strict):
     careerops: CareerOpsSource = CareerOpsSource()
     jobspy: JobSpySource = JobSpySource()
@@ -128,6 +135,7 @@ class Sources(_Strict):
     himalayas: bool = True
     jobicy: bool = True
     hn_whos_hiring: bool = True
+    yc: YCSource = YCSource()
 
 
 class AI(_Strict):
