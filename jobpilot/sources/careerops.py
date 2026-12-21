@@ -157,7 +157,7 @@ def fetch(profile, log) -> list[Job]:
     swept_today = marker.exists() and marker.read_text().strip() == date.today().isoformat()
     if cfg.full_sweep and not swept_today:
         log(f"    careerops: full sweep of {','.join(cfg.full_sweep_ats)} boards (once a day, can take ~30 min)")
-        receipt = _run([node, "scan-ats-full.mjs", "--json", "--since", str(min(profile.search.max_age_days, 3)),
+        receipt = _run([node, "scan-ats-full.mjs", "--json", "--since", str(profile.search.max_age_days_live_board),
                         "--ats", ",".join(cfg.full_sweep_ats), "--resume-if-compatible"],
                        root, timeout=timeout)
         for o in receipt.get("offers", []):

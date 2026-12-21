@@ -127,7 +127,13 @@ def cache_key(job, resume: str, model: str) -> str:
 def prefer_sql(profile) -> str:
     """SQL boost for jobs on sites JobPilot can submit itself (search.prefer_ats)."""
     ats = [a for a in profile.search.prefer_ats if a.isalnum()]
-    return f"CASE WHEN ats IN ({','.join(repr(a) for a in ats)}) THEN 1 ELSE 0 END" if ats else "0"
+    if not ats:
+        return "0"
+    # Every listed site gets the boost; the first ones listed get a bit more (greenhouse first: its check is an
+    # emailed code JobPilot reads itself, while Ashby/Lever/Workable show puzzles a person must solve).
+    whens = " ".join(f"WHEN ats = {a!r} THEN {1 + 0.4 * (len(ats) - i - 1) / max(len(ats) - 1, 1):.2f}"
+                     for i, a in enumerate(ats))
+    return f"CASE {whens} ELSE 0 END"
 
 
 def candidates(db: DB, profile, limit: int):

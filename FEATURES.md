@@ -151,6 +151,10 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
   cookie banners are declined before clicks; new rules for "full legal name", "how did you first hear",
   "based in the US", "work from our X office", "salary expectations align with the range" (posted range only),
   and background checks (Yes, your choice); number-type salary boxes get digits only.
+- **Greenhouse first:** the daily board sweep now reads 30 days of postings (live boards list only open
+  roles) instead of 3, and scoring ranks Greenhouse > Lever > Ashby > Workable > BambooHR. Greenhouse's
+  bot check is an emailed code (read automatically); the others show puzzles a person must solve.
+  Checked: every Greenhouse page loads the same invisible CAPTCHA scripts, so a page can't be pre-screened.
 - Tests: 146 → 230, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.

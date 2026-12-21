@@ -174,7 +174,7 @@ def check(job, profile, today: date | None = None) -> tuple[bool, str]:
         try:
             posted = date.fromisoformat(job["posted_at"][:10])
             # Jobs read straight from a company's live board are still open, so they get a longer window.
-            max_age = s.max_age_days_live_board if _get(job, "source") == "yc" else s.max_age_days
+            max_age = s.max_age_days_live_board if _get(job, "source") in ("yc", "careerops-sweep") else s.max_age_days
             if posted < (today or date.today()) - timedelta(days=max_age):
                 return False, f"posted {posted.isoformat()}, older than {max_age} days"
         except ValueError:
