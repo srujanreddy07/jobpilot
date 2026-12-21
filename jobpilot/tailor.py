@@ -100,6 +100,10 @@ def tailor_job(db: DB, job, profile, backend, log: Callable[[str], None] = print
     resume_ok = bool(result and report and report.ok)
     letter_ok = bool(result and cl_report and cl_report.ok)
     resume_md = result.resume_markdown if resume_ok else master
+    if resume_ok:
+        resume_md, restored = restore_skills(resume_md, master, job["description"] or "")
+        if restored:
+            log(f"    put back skills the posting asks for that the AI left out: {', '.join(restored)}")
     (d / "resume.md").write_text(resume_md, encoding="utf-8")
     if letter_ok:
         (d / "cover_letter.md").write_text(result.cover_letter.strip() + "\n", encoding="utf-8")
@@ -209,3 +213,49 @@ def sync_links(tailored: str, master: str) -> str:
             line = plain
         out.append(line)
     return "\n".join(out) + ("\n" if tailored.endswith("\n") else "")
+
+
+def _skill_lines(md: str) -> list[tuple[int, str]]:
+    """(line index, label) of each bullet under the Skills heading."""
+    lines, out, inside = md.split("\n"), [], False
+    for i, ln in enumerate(lines):
+        if ln.startswith("#"):
+            inside = bool(re.match(r"#+\s*(technical\s+)?skills", ln, re.I))
+            continue
+        m = re.match(r"\s*[-*]\s+\*\*([^*]+)\*\*", ln)
+        if inside and m:
+            out.append((i, m.group(1).strip(" :").lower()))
+    return out
+
+
+def restore_skills(tailored: str, master: str, job_text: str) -> tuple[str, list[str]]:
+    """Add back any skill the posting asks for that your master resume has but the tailored one dropped.
+    Only words copied from your master resume are added, onto the matching Skills line."""
+    from .ats import keyword_coverage
+    unused = keyword_coverage(job_text, tailored, master).unused
+    if not unused:
+        return tailored, []
+    t_lines = tailored.split("\n")
+    t_skill = _skill_lines(tailored)
+    if not t_skill:
+        return tailored, []
+    m_lines = master.split("\n")
+    m_skill = _skill_lines(master)
+    restored = []
+    for skill in unused:
+        hit = None
+        for i, label in m_skill:                          # prefer the master's Skills section wording
+            mm = re.search(rf"(?<![\w+#]){re.escape(skill)}(?![\w+#])", m_lines[i], re.I)
+            if mm:
+                hit = (label, m_lines[i][mm.start():mm.end()])
+                break
+        if not hit:
+            mm = re.search(rf"(?<![\w+#]){re.escape(skill)}(?![\w+#])", master, re.I)
+            if not mm:
+                continue
+            hit = ("", master[mm.start():mm.end()])
+        label, word = hit
+        idx = next((i for i, lb in t_skill if lb == label), t_skill[-1][0])
+        t_lines[idx] = t_lines[idx].rstrip().rstrip(",") + f", {word}"
+        restored.append(word)
+    return "\n".join(t_lines), restored

@@ -172,3 +172,14 @@ AD = ("Hi, Thank you for your interest in opportunities shared by 24-MAG. Based 
 def test_job_ads_are_not_interviews(subject, body, cat):
     from jobpilot.mail.inbox import classify_rules
     assert classify_rules(subject, body)[0] == cat
+
+
+def test_restore_skills_puts_back_only_master_skills():
+    from jobpilot.tailor import restore_skills
+    master = "# A\n\n## Skills\n\n- **Data:** Python, SQL, Docker\n- **ML:** PyTorch\n"
+    tailored = "# A\n\n## Skills\n\n- **ML:** PyTorch\n- **Data:** Python\n"
+    job = "We need Python, SQL, Docker and Kubernetes."
+    out, got = restore_skills(tailored, master, job)
+    assert set(got) == {"SQL", "Docker"}                       # Kubernetes is not yours: never added
+    assert "- **Data:** Python, SQL, Docker" in out or "- **Data:** Python, Docker, SQL" in out
+    assert "Kubernetes" not in out
