@@ -176,13 +176,15 @@ def rule_answer(question: str, ftype: str, profile, ctx: dict) -> Answer | None:
         # Deterministic: "No" unless this company appears in your resume.
         worked = ctx["company"].lower() in (ctx.get("resume_text") or "").lower()
         return Answer("Yes" if worked else "No", "resume")
-    if re.search(r"how did you (hear|learn|find)|where did you (hear|find|learn)|source of (your )?application|referr(al|ed) source", q):
+    if re.search(r"how did you (first )?(hear|learn|find)|where did you (first )?(hear|find|learn)|source of (your )?application|referr(al|ed) source", q):
         return Answer(sa.how_heard, "profile") if sa.how_heard else None
     if re.search(r"(at least|over|older than) (the age of )?18|18 years (of age )?or older|legal (working )?age", q):
         return Answer(_yn(sa.over_18), "profile") if sa.over_18 is not None else None
     if re.search(r"salary|compensation|pay (expectation|requirement|range)|desired (pay|rate|base)|expected (pay|base)", q) \
-            and ftype in ("text", "textarea", ""):
+            and ftype in ("text", "textarea", "", "number"):
         val = ctx.get("salary_ask") or sa.salary_expectation
+        if val and ftype == "number":
+            val = re.sub(r"[^\d]", "", val.split("-")[0])     # number boxes take digits only
         return Answer(val, "profile") if val else None
     if re.search(r"(earliest|when can you|available to) start|start date|notice period|availability to start", q) \
             and ftype in ("text", "textarea", "", "date"):
@@ -193,10 +195,16 @@ def rule_answer(question: str, ftype: str, profile, ctx: dict) -> Answer | None:
         if not loc:
             return None
         return Answer(f"{loc} (open to relocating)" if sa.willing_to_relocate else loc, "profile")
+    if re.search(r"(currently )?(based|located|living|reside) in the (us|u\.s\.|united states)\b", q) and is_us_location(c.location):
+        return Answer("Yes", "profile")
+    if re.search(r"salary expectations? (align|fit|fall) (with|within)|comfortable with the (posted |listed )?(salary|pay|compensation) range", q) \
+            and ctx.get("posted_range"):
+        return Answer("Yes", "profile")    # JobPilot always asks $5k under the posted max: inside the range by design
     if re.search(r"relocat", q):
         return Answer(_yn(sa.willing_to_relocate), "profile") if sa.willing_to_relocate is not None else None
     if re.search(r"(work|come|commute) (in|into|to|from) (the|our|an) office|on-?site|in[- ]office|in[- ]person|hybrid (schedule|work|policy)|"
-                 r"days (a|per) week in", q):
+                 r"days (a|per) week in|(work|working) (model|arrangement|setup)|location and working|"
+                 r"work (from|at|in) (our|the) [\w .,-]{0,40}office|days (a|per) month (in|at|from)", q):
         return Answer(_yn(sa.onsite_ok), "profile") if sa.onsite_ok is not None else None
     if re.search(r"links? (to|of) (any )?(open[- ]source|projects|your work|work samples)|github (profile|url|link)|portfolio", q):
         v = sa.open_source_links or c.github or c.website
@@ -216,7 +224,7 @@ def rule_answer(question: str, ftype: str, profile, ctx: dict) -> Answer | None:
         (r"^(legal )?first name|given name|^first$", ctx["first"]),
         (r"^(legal )?last name|surname|family name|^last$", ctx["last"]),
         (r"preferred (first )?name|name you.?d prefer|nickname", ctx["first"]),
-        (r"^(full |legal |your )?name$|^full name|^legal name", ctx["full"]),
+        (r"^(full |legal |your )?name$|^full name|^legal name|^full legal name", ctx["full"]),
         (r"e-?mail", c.email),
         (r"phone|mobile|cell", c.phone or None),
         (r"linked ?in", c.linkedin or None),
@@ -285,3 +293,7 @@ def pick_option(options: list[str], value: str) -> str | None:
     if len(cands) == 1:
         return cands.pop()
     return None
+
+
+def is_us_location(loc: str) -> bool:
+    return bool(re.search(r"united states|\busa?\b|, ?[A-Z]{2}\b", loc or ""))

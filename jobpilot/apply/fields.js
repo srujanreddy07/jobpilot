@@ -102,5 +102,20 @@ function comboValue(el) {
       role: "", accept: "", options: [], value: b.getAttribute("aria-pressed") === "true" ? "on" : "",
     });
   }
+  // ARIA radios drawn with divs (e.g. Workable YES/NO): <div role="radio" aria-checked> inside a radiogroup.
+  for (const r of document.querySelectorAll('[role="radio"]:not(input)')) {
+    if (!visible(r) || r.closest('[aria-hidden="true"]') || r.hasAttribute("data-jp")) continue;
+    const id = "jp" + n++;
+    r.setAttribute("data-jp", id);
+    const q = groupQuestion(r);
+    const ids = (r.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
+    const own = ids.length > 1 ? document.getElementById(ids[ids.length - 1]) : null;
+    out.push({
+      jp: id, tag: "aria", type: "radio", name: "", id: r.id || "",
+      question: q.slice(0, 400), option: ((own && txt(own)) || txt(r)).slice(0, 200),
+      required: r.getAttribute("aria-required") === "true" || /[*✱]/.test(q),
+      role: "radio", accept: "", options: [], value: r.getAttribute("aria-checked") === "true" ? "on" : "",
+    });
+  }
   return out;
 }

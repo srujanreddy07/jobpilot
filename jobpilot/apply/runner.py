@@ -320,6 +320,10 @@ def _fill_one(page, act: dict, ctx: dict) -> str | None:
                 _loc(page, m).click()
                 page.wait_for_timeout(150)
                 return None if _loc(page, m).get_attribute("aria-pressed") == "true" else "button did not stay selected"
+            if m["tag"] == "aria":            # div role=radio groups (Workable YES/NO)
+                _click(_loc(page, m))
+                page.wait_for_timeout(150)
+                return None if _loc(page, m).get_attribute("aria-checked") == "true" else "option did not stay selected"
             _loc(page, m).check(force=True)
             return None
         if f["tag"] == "select":
@@ -430,13 +434,26 @@ def enter_code(page, code: str) -> None:
     page.wait_for_timeout(300)
 
 
+_SUBMIT_TEXT = re.compile(r"^\s*(submit( (my |your )?application)?|apply( now)?|send application)\s*$", re.I)
+
+
 def _submit_button(page):
     for sel in ('button[type="submit"]:visible', 'input[type="submit"]:visible',
-                'button:visible:text-matches("submit( application)?|apply( now)?", "i")'):
+                '.ashby-application-form-submit-button:visible'):
         loc = page.locator(sel)
         if loc.count():
             return loc.first
-    return None
+    loc = page.locator("button:visible").filter(has_text=_SUBMIT_TEXT)   # e.g. Ashby: no type=submit
+    return loc.first if loc.count() else None
+
+
+def _click(el) -> None:
+    """Click; if a cookie banner or sticky footer covers the button, fall back to a direct DOM click."""
+    try:
+        el.scroll_into_view_if_needed(timeout=5000)
+        el.click(timeout=10000)
+    except Exception:  # noqa: BLE001
+        el.evaluate("e => e.click()")
 
 
 def _wait_outcome(page, wait_ms: int) -> str:
@@ -494,8 +511,11 @@ def find_form(page, log=lambda m: None):
     """Return (target, fields, why_not). target is the page or a frame holding the application form."""
     for attempt in (1, 2):
         fields = _scan(page)
-        if _is_form(fields):
-            return page, fields, ""
+        for _ in range(12):       # JS-rendered forms (Ashby) can take several seconds to appear
+            if _is_form(fields):
+                return page, fields, ""
+            page.wait_for_timeout(1000)
+            fields = _scan(page)
         for fr in page.frames[1:]:
             if EMBEDDED_ATS.search(fr.url or ""):
                 log(f"    form is embedded from {fr.url.split('/')[2]} — opening it directly")
@@ -568,7 +588,7 @@ def apply_one(db: DB, job, profile, browser, live: bool, headed: bool, log: Call
     ctx = {"first": first, "last": last, "full": profile.candidate.name,
            "resume_pdf": docs.get("resume_pdf"), "cover_pdf": docs.get("cover_pdf"),
            "cover_text": Path(docs["cover_md"]).read_text() if docs.get("cover_md") else None,
-           "salary_ask": salary_ask(job, profile), "current_company": _current_company(resume), "recent_company": _recent_company(resume), "resume_text": resume,
+           "salary_ask": salary_ask(job, profile), "posted_range": bool(posted_salary_range(job)[1]), "current_company": _current_company(resume), "recent_company": _recent_company(resume), "resume_text": resume,
            "company": __import__("jobpilot.models", fromlist=["normalize_company"]).normalize_company(job["company"]),
            "edu": __import__("jobpilot.apply.answers", fromlist=["education"]).education(resume),
            "country": "United States" if profile.search.country.upper() in ("USA", "US", "UNITED STATES") else None}
@@ -660,7 +680,7 @@ def apply_one(db: DB, job, profile, browser, live: bool, headed: bool, log: Call
             return record("live", "needs_you", {"reason": "no submit button found"}, shot, filled, status="needs_you")
         from datetime import timezone as _tz
         submit_at = datetime.now(_tz.utc)
-        btn.click()
+        _click(btn)
         outcome = _wait_outcome(page, 20000)
         if outcome in ("challenge", "uncertain") and headed and not code_prompt_visible(target):
             log("    🧩 if a CAPTCHA puzzle is showing, solve it in the browser window (waiting up to 3 minutes)…")
@@ -679,7 +699,7 @@ def apply_one(db: DB, job, profile, browser, live: bool, headed: bool, log: Call
                 enter_code(target, auto_code)
                 btn = _submit_button(target)
                 if btn:
-                    btn.click()
+                    _click(btn)
                 outcome = _wait_outcome(page, 25000)
         if outcome != "submitted" and code_prompt_visible(target):
             if not profile.auto_apply.wait_for_email_code:
@@ -700,7 +720,7 @@ def apply_one(db: DB, job, profile, browser, live: bool, headed: bool, log: Call
             enter_code(target, code)
             btn = _submit_button(target)
             if btn:
-                btn.click()
+                _click(btn)
             outcome = _wait_outcome(page, 25000)
         shot2 = out / f"form-submitted-{stamp}.png"
         page.screenshot(path=str(shot2), full_page=True)
