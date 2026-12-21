@@ -156,3 +156,19 @@ def test_real_recruiter_in_posting_is_used():
     from jobpilot.mail.contacts import from_text
     got = from_text("Questions about the role? Reach out to our recruiter Jane at jane.doe@acme.test.", "acme.test")
     assert got and got[0][0] == "jane.doe@acme.test"
+
+
+AD = ("Hi, Thank you for your interest in opportunities shared by 24-MAG. Based on your background, I wanted to share "
+      "a consulting opportunity that may be a strong fit for your experience. You can review the opportunity details "
+      "and apply using the link below: Application link: Remote | ML Engineer. Are you available to start soon?")
+
+
+@pytest.mark.parametrize("subject,body,cat", [
+    ("Remote | ML Engineer — $60–$120/hour Opportunity", AD, "other"),
+    ("Interview", "Hi Sam, we'd love to schedule a call. What's your availability this week?", "interview"),
+    ("Update", "Unfortunately we decided not to move forward. We regret to inform you.", "rejection"),
+    ("Thanks", "Thank you for applying to Acme. We've received your application.", "received"),
+])
+def test_job_ads_are_not_interviews(subject, body, cat):
+    from jobpilot.mail.inbox import classify_rules
+    assert classify_rules(subject, body)[0] == cat

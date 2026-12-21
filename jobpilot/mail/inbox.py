@@ -78,9 +78,21 @@ def domain_of(addr: str) -> str:
     return ".".join(parts[-2:])
 
 
+# Job adverts, alerts and newsletters ("an opportunity that may be a strong fit… apply using the link below")
+# use the same friendly words as real invites, but nobody is inviting you to anything.
+JOB_AD = re.compile(
+    r"opportunit(y|ies) (that )?(may|might|could) be a (strong |great |good )?(fit|match)|"
+    r"(review|see) the (full )?(opportunity|job|role)? ?details and apply|apply (directly|using the link|here|now)\b|"
+    r"application link:|job alert|new jobs? (for you|matching)|recommended jobs|jobs you may (be interested|like)|"
+    r"based on your (profile|background|search),? (we|i) (found|wanted to share|think)|unsubscribe from (job|these) alerts|"
+    r"\b\d+ new (jobs|roles|openings)\b", re.I)
+
+
 def classify_rules(subject: str, body: str) -> tuple[str | None, list[str]]:
     text = f"{subject}\n{body[:4000]}"
     hits = [cat for cat, rx in RULES if rx.search(text)]
+    if JOB_AD.search(text) and not {"offer", "rejection", "assessment"} & set(hits):
+        return "other", hits + ["job_ad"]       # an advert, not an invite or an acknowledgement
     if not hits:
         return None, hits
     if "rejection" in hits and "interview" in hits:
