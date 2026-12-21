@@ -83,6 +83,10 @@ class Search(_Strict):
     blacklist_companies: list[str] = []
     # Sites JobPilot can submit on its own: their jobs are scored and tailored first.
     prefer_ats: list[str] = ["greenhouse", "lever", "ashby", "workable", "bamboohr"]
+    # Free pre-filters (no AI): skip jobs whose description asks for more years than this, and
+    # student-only roles (internships for current students, "must return to school").
+    max_years_required: int | None = 2
+    include_student_roles: bool = False
 
     @field_validator("titles", "exclude_titles", "keywords", "blacklist_companies")
     @classmethod
@@ -130,6 +134,11 @@ class AI(_Strict):
     backend: Literal["claude_cli", "anthropic_api", "ollama", "none"] = "claude_cli"
     score_model: str = "claude-opus-5-5"
     score_effort: Literal["low", "medium", "high"] = "low"
+    # Two-stage scoring: a cheap model screens first; only if it scores at least screen_floor does the
+    # main score_model score the job. Backtest (30 jobs, 2026-12-20): every job Opus rated 70+ got >= 38
+    # from Haiku, so 30 loses none. Empty screen_model = off.
+    screen_model: str = "claude-haiku-5-5"
+    screen_floor: int = Field(30, ge=0, le=100)
     tailor_model: str = "claude-opus-5-5"
     tailor_effort: Literal["low", "medium", "high"] = "medium"
     ollama_model: str = "llama3.1:8b"

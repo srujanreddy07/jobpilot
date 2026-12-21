@@ -115,7 +115,17 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
   below its bottom), read from the salary fields or from text next to pay words in the description;
   no range → your own expectation.
 - **Location only when required:** optional location/address/city/ZIP fields are left blank.
-- Tests: 146 → 193, all passing.
+- **Free pre-filters (no AI):** jobs asking for more than 2 years, U.S. citizenship / security clearance /
+  ITAR (always, whatever your sponsorship answer), or current students only are dropped before scoring.
+  Backtest on 115 AI-scored jobs: 24 skipped (avg AI score 31, max 60), **no 70+ job lost** — after fixing 3
+  false skips the backtest caught ("…or have completed degree", "2025, 2026, or early 2027 graduate",
+  "1.5–2 years" misread as 5). On the 102 unscored jobs: **51 filtered for free** (50% fewer AI calls).
+- **Fixed:** the citizenship/clearance filter only ran when needs_sponsorship was true.
+- **Two-stage scoring:** Haiku screens first (~$0.001/job vs ~$0.026 Opus); only below 30 is final.
+  Backtest: Haiku scored one Opus-82 job at 42 and a 72 at 38, so a 60 cut-off would have lost good jobs;
+  30 loses none. Resume links are stripped from AI prompts (fewer tokens).
+- **Outreach config added** (auto, 80+, 5/day, before or after applying) — switches on with email.
+- Tests: 146 → 212, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
 

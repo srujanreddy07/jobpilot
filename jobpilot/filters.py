@@ -91,6 +91,58 @@ _NO_SPONSOR = re.compile(
     r"active (secret|ts/sci|top secret) clearance)", re.I)
 
 
+# Eligibility the AI scorer kept flagging — caught here for free, before any AI call.
+_CITIZEN_ONLY = re.compile(
+    r"must be a u\.?s\.? citizen|u\.?s\.? citizenship (is )?required|(only|must be) (a )?u\.?s\.? citizens?|"
+    r"\bu\.?s\.? persons?\b|\bitar\b|export[- ]control(led)? .{0,40}(citizen|person)|"
+    r"(secret|top secret|ts/sci|public trust) (security )?clearance|security clearance (is )?required|"
+    r"active (secret|ts/sci|top secret) clearance|(ability|able|eligible) to (obtain|get) (a |an )?"
+    r"(security|secret|ts/sci|top secret|government) clearance", re.I)
+_STUDENT_ONLY = re.compile(
+    r"(currently|must be) (enrolled|pursuing)|return(ing)? to school|(graduat\w+|class of) .{0,30}\b20(2[7-9])\b|"
+    r"\b20(2[7-9]) graduat|rising (junior|senior)|pursuing (a|an|your) (bachelor|master|ph\.?d)", re.I)
+_YEARS = re.compile(
+    # (?<![\d.]) so "1.5–2 years" is not read as "5–2 years".
+    r"(?:(?:minimum|at least|min\.?)\s+(?:of\s+)?(?<![\d.])(\d{1,2})(?![\d.])\s*\+?\s*years?)|"
+    r"(?:(?<![\d.])(\d{1,2})\s*\+\s*years?)|(?:(?<![\d.])(\d{1,2})\s*(?:or more|plus)\s+years?)|"
+    r"(?:(?<![\d.])(\d{1,2})\s*(?:-|–|to)\s*\d{1,2}(?:\.\d)?\s+years?)", re.I)
+
+
+def required_years(text: str) -> int | None:
+    """The smallest experience requirement stated ("3+ years", "minimum of 4 years", "2-5 years" → 2).
+    The smallest, so "5+ years preferred, 2+ required" counts as 2."""
+    found = []
+    for m in _YEARS.finditer(text or ""):
+        ctx = (text[m.end(): m.end() + 60]).lower()
+        if "experience" not in ctx and "exp" not in ctx and "professional" not in ctx:
+            continue        # "3+ years" of something else (e.g. a company's age)
+        n = next(int(g) for g in m.groups() if g)
+        if 0 < n < 30:
+            found.append(n)
+    return min(found) if found else None
+
+
+def citizen_only(text: str) -> bool:
+    return bool(_CITIZEN_ONLY.search(text or ""))
+
+
+_GRADS_WELCOME = re.compile(r"or (have )?(completed|graduated|recent(ly)?)|recent grad|have (completed|graduated)|"
+                            r"\b2025\b|\b2026\b|or equivalent", re.I)
+
+
+def student_only(text: str) -> bool:
+    """Only if the sentence that asks for students doesn't also let recent graduates in
+    ("currently enrolled OR have completed…", "a 2025, 2026, or early 2027 graduate")."""
+    text = text or ""
+    for m in _STUDENT_ONLY.finditer(text):
+        start = max(text.rfind("\n", 0, m.start()), text.rfind(". ", 0, m.start())) + 1
+        ends = [i for i in (text.find("\n", m.end()), text.find(". ", m.end())) if i != -1]
+        sentence = text[start: min(ends) if ends else len(text)]
+        if not _GRADS_WELCOME.search(sentence):
+            return True
+    return False
+
+
 def says_no_sponsorship(text: str) -> bool:
     return bool(_NO_SPONSOR.search(text or ""))
 
@@ -147,5 +199,15 @@ def check(job, profile, today: date | None = None) -> tuple[bool, str]:
     wa = profile.candidate.work_authorization
     if wa.filter_no_sponsorship_jobs and wa.needs_sponsorship and says_no_sponsorship(job["description"]):
         return False, "job says it does not sponsor visas"
+    desc = job["description"] or ""
+    # Citizenship / clearance is about who you ARE, not the sponsorship answer: always applies unless
+    # your status is citizen.
+    if is_us(profile) and not re.search(r"citizen", wa.status or "", re.I) and citizen_only(desc):
+        return False, "requires U.S. citizenship / security clearance"
+    if not s.include_student_roles and student_only(desc):
+        return False, "for current students only"
+    yrs = required_years(desc)
+    if s.max_years_required is not None and yrs is not None and yrs > s.max_years_required:
+        return False, f"requires {yrs}+ years of experience"
 
     return True, ""

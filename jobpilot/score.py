@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Literal
 
@@ -85,11 +86,25 @@ def _candidate_block(profile, resume: str) -> str:
             f"<resume>\n{resume.strip()}\n</resume>")
 
 
+def _add_usage(a: dict | None, b: dict | None) -> dict | None:
+    if not a or not b:
+        return b or a
+    out = dict(b)
+    for k in ("input", "output", "cache_read", "cache_write", "cost_usd"):
+        out[k] = (a.get(k) or 0) + (b.get(k) or 0)
+    return out
+
+
+def _plain_links(md: str) -> str:
+    """[Text](url) → Text: the AI doesn't need URLs, and they cost tokens on every call."""
+    return re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", md)
+
+
 def build_prompt(job, profile, resume: str) -> str:
     from .jd import condense
     jd, removed = condense(job["description"] or "", MAX_JD_CHARS)
     note = "\n[boilerplate (EEO, benefits, company intro) removed to save tokens]" if removed else ""
-    return (f"{_candidate_block(profile, resume)}\n\n"
+    return (f"{_candidate_block(profile, _plain_links(resume))}\n\n"
             f"<job_posting>\nTitle: {job['title']}\nCompany: {job['company']}\nLocation: {job['location']}\n"
             f"Salary: {_salary(job)}\n\n{jd}{note}\n</job_posting>\n\n"
             "Evaluate the fit using the rubric.")
@@ -152,24 +167,33 @@ def score_jobs(db: DB, profile, log: Callable[[str], None] = print, max_jobs: in
         log("  AI scoring: nothing new to score")
         return {"scored": 0}
 
+    screen = profile.ai.screen_model
+
     def work(item):
         r, key, meta = item
+        prompt = build_prompt(r, profile, resume)
+        usage = None
         try:
-            fit = backend.json(SYSTEM, build_prompt(r, profile, resume), FitScore, model, profile.ai.score_effort)
-            return r, key, meta, fit.clamp(), None, backend.last_usage()
+            if screen and screen != model:
+                first = backend.json(SYSTEM, prompt, FitScore, screen, "low").clamp()
+                usage = backend.last_usage()
+                if first.score < profile.ai.screen_floor:
+                    return r, key, meta, first, None, usage, screen      # clearly not a fit: no main-model call
+            fit = backend.json(SYSTEM, prompt, FitScore, model, profile.ai.score_effort)
+            return r, key, meta, fit.clamp(), None, _add_usage(usage, backend.last_usage()), model
         except LLMError as e:
-            return r, key, meta, None, str(e), backend.last_usage()
+            return r, key, meta, None, str(e), _add_usage(usage, backend.last_usage()), model
 
     log(f"  AI scoring {len(todo)} job(s) with {backend.name}/{model}…")
     ok = failed = 0
     with ThreadPoolExecutor(max_workers=4) as ex:
-        for r, key, meta, fit, err, usage in ex.map(work, todo):
+        for r, key, meta, fit, err, usage, used_model in ex.map(work, todo):
             db.bump_usage("score")
             db.record_llm("score", usage, r["id"])
             if fit:
                 ok += 1
                 db.update_job(r["id"], status="scored", score=fit.score, score_json=fit.model_dump_json(),
-                              score_meta=json.dumps({"key": key, "model": model, "prompt": PROMPT_VERSION}),
+                              score_meta=json.dumps({"key": key, "model": used_model, "prompt": PROMPT_VERSION}),
                               scored_at=now())
             else:
                 failed += 1

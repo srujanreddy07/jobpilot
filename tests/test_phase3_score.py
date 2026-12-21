@@ -16,6 +16,7 @@ def profile():
     main(["init"])
     p = load_profile()
     p.ai.daily_score_budget = 3
+    p.ai.screen_model = ""          # these tests count main-model calls; screening has its own test
     return p
 
 
