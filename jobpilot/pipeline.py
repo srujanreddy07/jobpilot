@@ -68,6 +68,6 @@ def process(db: DB, profile, log: Log = print) -> dict:
     """filter → descriptions → filter again (sponsorship needs the JD) → pre-score."""
     out = {"filter": stage_filter(db, profile, log)}
     out["jd"] = stage_jd(db, profile, log)
-    out["filter2"] = stage_filter(db, profile, lambda m: None)
+    out["filter2"] = stage_filter(db, profile, lambda m: log(m.replace("filters:", "filters (after descriptions):")))
     out["prescore"] = stage_prescore(db, profile, log)
     return out

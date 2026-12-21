@@ -130,6 +130,10 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
   types it — Greenhouse becomes fully automatic.
 - **`jobpilot apply --assist`:** every 80+ job parked on a CAPTCHA/code opens in turn in a visible window,
   fully filled; you solve the check, it confirms the submission.
+- **More roles searched:** plain Backend / Full-Stack / Forward-Deployed / Analytics / Product / Research /
+  Platform / Python engineer and agent roles were dropped by title (101 seen); 9 came back for scoring, and
+  the daily 21k-board sweep now searches them too. Senior/Staff/Lead stay excluded.
+- The post-description filter pass now logs what it drops.
 - Tests: 146 → 219, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.
