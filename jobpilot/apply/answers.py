@@ -200,6 +200,8 @@ def rule_answer(question: str, ftype: str, profile, ctx: dict) -> Answer | None:
     if re.search(r"salary expectations? (align|fit|fall) (with|within)|comfortable with the (posted |listed )?(salary|pay|compensation) range", q) \
             and ctx.get("posted_range"):
         return Answer("Yes", "profile")    # JobPilot always asks $5k under the posted max: inside the range by design
+    if re.search(r"(willing|consent|agree)\b.{0,40}\bbackground (check|screen|investigation)|background (check|screen)\b.{0,40}\b(willing|consent|agree)", q):
+        return Answer("Yes", "profile")    # you said Yes for every company (2026-12-21)
     if re.search(r"relocat", q):
         return Answer(_yn(sa.willing_to_relocate), "profile") if sa.willing_to_relocate is not None else None
     if re.search(r"(work|come|commute) (in|into|to|from) (the|our|an) office|on-?site|in[- ]office|in[- ]person|hybrid (schedule|work|policy)|"

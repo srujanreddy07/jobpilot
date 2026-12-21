@@ -146,6 +146,11 @@ account portals and questions. Fixed what was a bug; left legal/personal questio
   re-scoring 33 jobs (60–79) moved 6 to 80+ (The Hartford 78→88, Savage 76→84 …), and 2 went down.
 - Tailoring now puts back posting skills from your master resume that the AI dropped.
 - Inbox: job adverts and job alerts are no longer counted as interview invites.
+- **Apply fixes from the first live round (2026-12-21):** Ashby's submit button (no type=submit) is found;
+  JS-rendered forms get up to 12 s to appear; Workable's div-based YES/NO groups are read and clicked;
+  cookie banners are declined before clicks; new rules for "full legal name", "how did you first hear",
+  "based in the US", "work from our X office", "salary expectations align with the range" (posted range only),
+  and background checks (Yes, your choice); number-type salary boxes get digits only.
 - Tests: 146 → 230, all passing.
 - Real-world finding: only 6 of 206 active jobs were on sites JobPilot can fill; the 15k-board sweep
   found 163 jobs over 3 days but most pre-scored low, and the daily schedule was off.

@@ -321,7 +321,9 @@ def _fill_one(page, act: dict, ctx: dict) -> str | None:
                 page.wait_for_timeout(150)
                 return None if _loc(page, m).get_attribute("aria-pressed") == "true" else "button did not stay selected"
             if m["tag"] == "aria":            # div role=radio groups (Workable YES/NO)
-                _click(_loc(page, m))
+                dismiss_cookies(page)               # Workable's banner appears after the form loads
+                lab = _loc(page, m).locator("label")
+                _click(lab.first if lab.count() else _loc(page, m))
                 page.wait_for_timeout(150)
                 return None if _loc(page, m).get_attribute("aria-checked") == "true" else "option did not stay selected"
             _loc(page, m).check(force=True)
@@ -447,9 +449,34 @@ def _submit_button(page):
     return loc.first if loc.count() else None
 
 
+_COOKIE_BOX = ('[data-ui="cookie-consent"], [aria-label*="cookie" i], [id*="cookie" i], [class*="cookie" i], '
+               '#onetrust-banner-sdk, #CybotCookiebotDialog, [id*="consent" i]')
+_COOKIE_BTN = re.compile(r"^\s*(decline( all)?|reject( all)?( cookies)?|only (necessary|essential)( cookies)?|"
+                         r"necessary only|essential only|accept( all)?( cookies)?|i agree|agree|got it|ok)\s*$", re.I)
+
+
+def dismiss_cookies(page) -> bool:
+    """Close a cookie banner that covers the form. Prefers Decline / essential-only; accepts only if that's the sole option."""
+    try:
+        boxes = page.locator(_COOKIE_BOX).filter(has=page.locator("button:visible"))
+        if not boxes.count():
+            return False
+        btns = boxes.first.locator("button:visible").filter(has_text=_COOKIE_BTN)
+        if not btns.count():
+            return False
+        texts = [t.strip().lower() for t in btns.all_inner_texts()]
+        pick = next((i for i, t in enumerate(texts) if re.match(r"(decline|reject|only|necessary|essential)", t)), 0)
+        btns.nth(pick).click(timeout=5000)
+        page.wait_for_timeout(500)
+        return True
+    except Exception:  # noqa: BLE001 — a banner we can't close is handled by the DOM-click fallback
+        return False
+
+
 def _click(el) -> None:
     """Click; if a cookie banner or sticky footer covers the button, fall back to a direct DOM click."""
     try:
+        dismiss_cookies(el.page)
         el.scroll_into_view_if_needed(timeout=5000)
         el.click(timeout=10000)
     except Exception:  # noqa: BLE001
@@ -509,6 +536,7 @@ def _is_form(fields: list[dict]) -> bool:
 
 def find_form(page, log=lambda m: None):
     """Return (target, fields, why_not). target is the page or a frame holding the application form."""
+    dismiss_cookies(page)
     for attempt in (1, 2):
         fields = _scan(page)
         for _ in range(12):       # JS-rendered forms (Ashby) can take several seconds to appear
